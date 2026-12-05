@@ -136,12 +136,13 @@ jobs:
       - name: Mit juki-test verbinden
         run: supabase link --project-ref "$PROJEKT" --password "$SUPABASE_DB_PASSWORD"
 
-      # --include-seed: Testdaten nur hier, im Test-Projekt. Für juki-live später NIE verwenden!
+      # Seit „Startklar machen“ (05.12.2026) ist juki-test die echte Umgebung: KEINE Testdaten (--include-seed) mehr!
+      # seed.sql wird nur noch in den Prüfläufen (Probelauf, Rechte-Tests, Ende-zu-Ende) in Wegwerf-Datenbanken geladen.
       - name: Diese Änderungen werden eingespielt
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-seed --dry-run
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run
 
       - name: Einspielen
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-seed --yes
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
 
       - name: Server-Funktionen veröffentlichen
         run: supabase functions deploy --use-api --yes

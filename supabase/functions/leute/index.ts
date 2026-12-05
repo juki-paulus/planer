@@ -160,8 +160,14 @@ async function einladen({ admin, ichId, ichTechnik }: Kontext, b: Record<string,
   const email = text(b.email, 'eine E-Mail-Adresse', 200).toLowerCase()
   if (!EMAIL.test(email)) throw new Hinweis(400, 'Die E-Mail-Adresse sieht nicht richtig aus.')
 
-  const { count } = await admin.from('personen_emails').select('person_id', { count: 'exact', head: true }).eq('email', email)
-  if (count) throw new Hinweis(409, 'Diese E-Mail-Adresse ist schon eingetragen.')
+  const { data: vorhanden } = await admin.from('personen_emails').select('person_id').eq('email', email).maybeSingle()
+  if (vorhanden) {
+    const alt = await ladePerson(admin, vorhanden.person_id)
+    if (!alt.entfernt_am) {
+      throw new Hinweis(409, `Diese E-Mail-Adresse gehört schon zu ${alt.name}. Für ein neues Handy reicht es, sich dort mit der Adresse anzumelden.`)
+    }
+    return await wiederAufnehmen(admin, ichId, alt, name, email, b)
+  }
 
   const authId = await kontoEinladen(admin, email, name)
   const { data: person, error } = await admin
@@ -180,6 +186,33 @@ async function einladen({ admin, ichId, ichTechnik }: Kontext, b: Record<string,
     dbFehler(mail.error, 'Die E-Mail-Adresse konnte nicht gespeichert werden.')
   }
   return { person_id: person.id, meldung: `${name} ist eingeladen und bekommt gleich eine Mail.` }
+}
+
+/**
+ * Entfernte Person wieder aufnehmen (Owner, 05.12.2026): Person, Verlauf und Kommentare bleiben erhalten.
+ * Das gesperrte alte Konto wird gelöscht (alte Geräte sind damit sicher abgemeldet) und ein neues Konto
+ * mit Einladungsmail angelegt – wie bei „Erneut senden“.
+ */
+async function wiederAufnehmen(admin: SupabaseClient, ichId: string, alt: Person, name: string, email: string, b: Record<string, unknown>) {
+  if (alt.auth_user_id) await admin.auth.admin.deleteUser(alt.auth_user_id)
+  const authId = await kontoEinladen(admin, email, name)
+  const { error } = await admin
+    .from('personen')
+    .update({
+      name,
+      ist_leitung: b.ist_leitung === true,
+      ist_technik: b.ist_technik === true,
+      entfernt_am: null,
+      auth_user_id: authId,
+      eingeladen_von: ichId,
+      eingeladen_am: new Date().toISOString(),
+    })
+    .eq('id', alt.id)
+  if (error) {
+    await admin.auth.admin.deleteUser(authId)
+    dbFehler(error, 'Die Person konnte nicht wieder aufgenommen werden.')
+  }
+  return { person_id: alt.id, meldung: `${name} ist wieder dabei und bekommt gleich eine Einladungsmail.` }
 }
 
 async function erneutSenden({ admin }: Kontext, b: Record<string, unknown>) {

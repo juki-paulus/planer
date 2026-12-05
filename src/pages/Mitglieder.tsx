@@ -39,6 +39,7 @@ async function aufruf(aktion: string, daten: Record<string, unknown>): Promise<{
 export function Mitglieder() {
   const { ich, neuLaden } = useAnmeldung()
   const [leute, setLeute] = useState<Person[] | null>(null)
+  const [entfernte, setEntfernte] = useState<{ id: string; name: string; email: string | null; entferntAm: string }[]>([])
   const [ladeFehler, setLadeFehler] = useState(false)
   const [sheet, setSheet] = useState(false)
   const [bearbeiten, setBearbeiten] = useState<Person | null>(null)
@@ -47,7 +48,7 @@ export function Mitglieder() {
   const [meldung, zeigeMeldung] = useMeldung()
 
   const laden = useCallback(async () => {
-    const [p, s, a] = await Promise.all([
+    const [p, s, a, ex] = await Promise.all([
       supabase
         .from('personen')
         .select('id, name, ist_leitung, ist_technik, eingeladen_am, personen_emails(email)')
@@ -55,7 +56,14 @@ export function Mitglieder() {
         .order('name'),
       supabase.rpc('einladungsstatus'),
       supabase.from('aufgaben').select('person_id').is('erledigt_am', null).not('person_id', 'is', null),
+      supabase.from('personen').select('id, name, entfernt_am, personen_emails(email)').not('entfernt_am', 'is', null).order('name'),
     ])
+    setEntfernte(
+      (ex.data ?? []).map((x) => {
+        const m = x.personen_emails as unknown as { email: string } | { email: string }[] | null
+        return { id: x.id, name: x.name, email: Array.isArray(m) ? (m[0]?.email ?? null) : (m?.email ?? null), entferntAm: x.entfernt_am as string }
+      }),
+    )
     if (p.error || s.error) {
       setLadeFehler(true)
       return
@@ -240,6 +248,42 @@ export function Mitglieder() {
             </div>
           ))}
         </div>
+
+        {entfernte.length > 0 && (
+          <details className="card" style={{ marginTop: 14 }}>
+            <summary>Entfernte Mitglieder · {entfernte.length}</summary>
+            {entfernte.map((p) => (
+              <div className="row wrap" key={p.id}>
+                <Avatar id={p.id} name={p.name} />
+                <div className="grow">
+                  <span className="t">{p.name}</span>
+                  <div className="meta">
+                    <span>entfernt {datumKurz(p.entferntAm)}</span>
+                    {!p.email && <span>keine Mail-Adresse</span>}
+                  </div>
+                </div>
+                <button
+                  className="btn sm ghost"
+                  disabled={!p.email || beschaeftigt === p.id}
+                  onClick={async () => {
+                    setBeschaeftigt(p.id)
+                    // Kommt als Mitglied zurück; Rollen danach wie gewohnt ändern
+                    const r = await aufruf('einladen', { name: p.name, email: p.email, ist_leitung: false, ist_technik: false })
+                    setBeschaeftigt(null)
+                    zeigeMeldung(r.ok ? r.meldung : r.fehler)
+                    await laden()
+                  }}
+                >
+                  Wieder aufnehmen
+                </button>
+              </div>
+            ))}
+            <p className="meta" style={{ display: 'block', margin: '8px 4px' }}>
+              „Wieder aufnehmen“ schickt eine neue Einladungsmail. Aufgaben und Kommentare von früher bleiben erhalten. Für ein neues Handy
+              muss niemand entfernt werden: Dort einfach mit der eigenen Mail-Adresse anmelden.
+            </p>
+          </details>
+        )}
 
         <details className="card note" style={{ marginTop: 14 }}>
           <summary>

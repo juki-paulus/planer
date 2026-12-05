@@ -216,6 +216,18 @@ pruefe(!lenaNeu.sitzung, 'Lena kann sich nicht neu anmelden (Konto gesperrt)')
 const lenaVerlaengern = await lena.c.auth.refreshSession()
 pruefe(!lenaVerlaengern.data.session, 'Lenas Anmeldung lässt sich nicht verlängern')
 
+console.log('— Wieder aufnehmen')
+const nochmalAktiv = await leute(leitung.sitzung, { aktion: 'einladen', name: 'Nochmal Leitung', email: LEITUNG })
+pruefe(nochmalAktiv.status === 409 && /gehört schon zu/.test(nochmalAktiv.body.fehler ?? ''), 'Adresse einer aktiven Person kann man nicht nochmal einladen', JSON.stringify(nochmalAktiv.body))
+const zurueckLena = await leute(leitung.sitzung, { aktion: 'einladen', name: 'Lena', email: LENA_NEU })
+pruefe(zurueckLena.status === 200 && zurueckLena.body.person_id === ein.body.person_id, 'Entfernte Person wird beim Einladen wieder aufgenommen (gleiche Person)', JSON.stringify(zurueckLena.body))
+const lenaWieder = await admin.from('personen').select('entfernt_am, auth_user_id').eq('id', ein.body.person_id).single()
+pruefe(lenaWieder.data?.entfernt_am === null && !!lenaWieder.data?.auth_user_id, 'Lena ist nicht mehr entfernt und hat ein neues Konto')
+const lenaWiederDa = await anmelden(LENA_NEU)
+pruefe(!!lenaWiederDa.sitzung, 'Lena kann sich wieder anmelden')
+const altSitzung = await lena.c.auth.refreshSession()
+pruefe(!altSitzung.data.session, 'Die alte Anmeldung von vor dem Entfernen bleibt ungültig')
+
 console.log('— Rollen')
 // Testdaten (seed.sql) enthalten weitere Leitungen; für diese Prüfung ist E2E Leitung die einzige
 await admin.from('personen').update({ ist_leitung: false }).neq('id', leitungPerson.data.id)
