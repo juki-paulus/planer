@@ -1283,6 +1283,23 @@ select test.als('Nord');
 select test.erlaubt($$delete from public.push_abos where endpoint = 'https://push.example.invalid/nord'$$, 'Gast schaltet Nachrichten wieder aus');
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Entfernen meldet alle Geräte ab (05.12.2026)
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Entfernen meldet alle Geräte ab'
+select set_config('request.jwt.claims', '', true);
+insert into auth.sessions (id, user_id) select 'e8000000-0000-4000-8000-000000000001', k.uid from test.konten k where k.name = 'Noah';
+insert into public.push_abos (person_id, endpoint, p256dh, auth) values
+  ((select id from public.personen where name = 'T Noah'), 'https://push.example.invalid/noah', repeat('p', 40), repeat('a', 20));
+select test.als('Leitung');
+select test.erlaubt($$update public.personen set entfernt_am = now() where name = 'T Noah'$$, 'Leitung entfernt Noah');
+reset role;
+select test.pruefe((select count(*) from auth.sessions where id = 'e8000000-0000-4000-8000-000000000001') = 0,
+  'Beim Entfernen sind alle Anmeldungen gelöscht');
+select test.pruefe((select count(*) from public.push_abos where endpoint = 'https://push.example.invalid/noah') = 0,
+  'Beim Entfernen sind alle Push-Geräte abgemeldet');
+
 \echo
 do $$
 declare n int; f text;
