@@ -216,6 +216,18 @@ pruefe(!lenaNeu.sitzung, 'Lena kann sich nicht neu anmelden (Konto gesperrt)')
 const lenaVerlaengern = await lena.c.auth.refreshSession()
 pruefe(!lenaVerlaengern.data.session, 'Lenas Anmeldung lässt sich nicht verlängern')
 
+console.log('— Wieder aufnehmen')
+const nochmalAktiv = await leute(leitung.sitzung, { aktion: 'einladen', name: 'Nochmal Leitung', email: LEITUNG })
+pruefe(nochmalAktiv.status === 409 && /gehört schon zu/.test(nochmalAktiv.body.fehler ?? ''), 'Adresse einer aktiven Person kann man nicht nochmal einladen', JSON.stringify(nochmalAktiv.body))
+const zurueckLena = await leute(leitung.sitzung, { aktion: 'einladen', name: 'Lena', email: LENA_NEU })
+pruefe(zurueckLena.status === 200 && zurueckLena.body.person_id === ein.body.person_id, 'Entfernte Person wird beim Einladen wieder aufgenommen (gleiche Person)', JSON.stringify(zurueckLena.body))
+const lenaWieder = await admin.from('personen').select('entfernt_am, auth_user_id').eq('id', ein.body.person_id).single()
+pruefe(lenaWieder.data?.entfernt_am === null && !!lenaWieder.data?.auth_user_id, 'Lena ist nicht mehr entfernt und hat ein neues Konto')
+const lenaWiederDa = await anmelden(LENA_NEU)
+pruefe(!!lenaWiederDa.sitzung, 'Lena kann sich wieder anmelden')
+const altSitzung = await lena.c.auth.refreshSession()
+pruefe(!altSitzung.data.session, 'Die alte Anmeldung von vor dem Entfernen bleibt ungültig')
+
 console.log('— Rollen')
 // Testdaten (seed.sql) enthalten weitere Leitungen; für diese Prüfung ist E2E Leitung die einzige
 await admin.from('personen').update({ ist_leitung: false }).neq('id', leitungPerson.data.id)
@@ -384,6 +396,22 @@ const gDoppelt = await gaeste(leitung.sitzung, { aktion: 'anlegen', name: 'e2e s
 pruefe(gDoppelt.status === 409, 'Dieselbe Gemeinde lässt sich nicht doppelt anlegen', JSON.stringify(gDoppelt.body))
 const ohneLogin = await gaeste(null, { aktion: 'anlegen', name: 'Hack' })
 pruefe(ohneLogin.status === 401, 'Ohne Anmeldung legt niemand Gemeinden an', `Status ${ohneLogin.status}`)
+
+// Willkommens-Mail (05.12.2026): mit Mail-Adresse angelegt → Code, Link und Anleitung per Mail
+const WILLKOMMEN = 'gemeinde-paul@e2e.invalid'
+const gMail = await gaeste(leitung.sitzung, { aktion: 'anlegen', name: 'E2E St. Paul', email: WILLKOMMEN })
+pruefe(gMail.status === 200 && gMail.body.mail_an === WILLKOMMEN, 'Gemeinde mit Mail-Adresse anlegen schickt die Willkommens-Mail', JSON.stringify(gMail.body))
+const wMail = await warteAufMail(WILLKOMMEN, 'Willkommen im JuKi Planer', 0, 30)
+pruefe(!!wMail, 'Die Willkommens-Mail kommt an')
+if (wMail) {
+  const wText = await mailText(wMail.ID)
+  pruefe(wText.includes(gMail.body.code) && wText.includes('Gast einer Gemeinde? Mit Zugangscode anmelden') && /anleitung-gemeinden\.pdf|als PDF an/.test(wText),
+    'Die Mail enthält Zugangscode, Anleitung und die PDF (oder ihren Link)', wText.slice(0, 400))
+}
+const wNochmal = await gaeste(leitung.sitzung, { aktion: 'willkommen', gemeinde_id: gMail.body.gemeinde_id })
+pruefe(wNochmal.status === 200 && (await warteAufMail(WILLKOMMEN, 'Willkommen im JuKi Planer', 1, 30)), 'Leitung kann die Willkommens-Mail nochmal senden', JSON.stringify(wNochmal.body))
+const wLena = await gaeste(lenaWiederDa.sitzung, { aktion: 'willkommen', gemeinde_id: gMail.body.gemeinde_id })
+pruefe(wLena.status === 403, 'Mitglieder schicken keine Willkommens-Mails', `Status ${wLena.status}`)
 const gFalsch = await gaeste(null, { aktion: 'anmelden', code: 'JUKI-AAAA-BBBB-CCCC' })
 pruefe(gFalsch.status === 401, 'Ein falscher Code wird abgelehnt', JSON.stringify(gFalsch.body))
 

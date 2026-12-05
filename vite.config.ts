@@ -77,6 +77,8 @@ export default defineConfig({
         // Benachrichtigungen (Etappe 7a): eigener kleiner Teil des Service Workers
         importScripts: ['push-sw.js'],
         navigateFallback: `${base}index.html`,
+        // PDFs (z. B. Anleitung für Gemeinden) nicht durch die App ersetzen
+        navigateFallbackDenylist: [/\.pdf$/],
       },
     }),
   ],

@@ -8,7 +8,7 @@ in der Reihenfolge ihres Namens. So lässt sich die Datenbank jederzeit nachbaue
 ## So kommen Änderungen in die Datenbank
 Ablauf `.github/workflows/datenbank.yml`:
 1. **Pull Request**: „Probelauf mit leerer Datenbank“ spielt alle Dateien in eine frische Supabase-Datenbank auf GitHub ein und testet danach die Rechte-Regeln (einmal leer, einmal mit Testdaten). Fehler fallen vor dem Merge auf.
-2. **Merge auf `main`**: „In juki-test einspielen“ spielt neue Dateien und die Testdaten in das Projekt `juki-test` ein.
+2. **Merge auf `main`**: „In juki-test einspielen“ spielt neue Dateien in das Projekt `juki-test` ein (seit 05.12.2026 die echte Umgebung, **ohne** Testdaten).
 3. Kontrolle: Status-Seite der App (ⓘ) → „Datenbank eingerichtet · Neueste Änderung vom …“
 
 Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables → Actions):
@@ -21,7 +21,7 @@ Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables �
 | `migrations/…_tabellen.sql` | Alle Tabellen (Etappe 2b) |
 | `migrations/…_rechte_regeln.sql` | Wer darf was sehen und ändern + Schutz-Regeln (Etappe 2b) |
 | `tests/rechte.sql` | Automatische Tests der Rechte-Regeln (laufen bei jedem Pull Request) |
-| `seed.sql` | Erfundene Testdaten wie im Prototyp – **nur für juki-test** |
+| `seed.sql` | Erfundene Testdaten wie im Prototyp – **nur für die Prüfläufe** (Wegwerf-Datenbanken), nie für juki-test |
 | `migrations/…_login_leute.sql` | Einladungsstatus für die Mitglieder-Seite (Etappe 3a) |
 | `migrations/…_veranstaltungen.sql` | Anlegen mit Vorlage (Aufgaben + Zeitplan in einem Schritt), Datum verschieben mit Deadlines (Etappe 4a) |
 | `migrations/…_nochmal_auffuehren.sql` | „Nochmal aufführen“: neue Aufführung desselben Konzepts mit Zeitplan, Aufgaben und Datei-Links (Etappe 4b) |
@@ -137,9 +137,7 @@ Die eigene Adresse steht dabei nur in der Datenbank, nie im Repository.
 - Im Ende-zu-Ende-Test gehen diese Mails ins Test-Postfach (Mailpit), eingestellt über `SMTP_HOST`/`SMTP_PORT`/`SMTP_SICHER`.
 
 ## Testdaten
-`seed.sql` wird nach dem Merge zusammen mit den Änderungen in **juki-test** eingespielt (`--include-seed`).
-Die Datei läuft gefahrlos mehrfach: Was schon da ist, wird nicht überschrieben.
-Im Ablauf für **juki-live** (kommt später) darf `--include-seed` **nie** stehen.
+`seed.sql` wird nur in den Prüfläufen geladen. Seit „Startklar machen“ (05.12.2026, Migration `…_startklar.sql`) ist `juki-test` die echte Umgebung: Im Einspiel-Ablauf darf `--include-seed` **nie** wieder stehen.
 
 ## Regeln
 - Jede Tabelle bekommt **Row Level Security** – ohne Regel sieht niemand etwas.

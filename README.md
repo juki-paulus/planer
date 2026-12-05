@@ -13,7 +13,7 @@ Grundlage ist das Konzept „JuKi Planer“ im Claude-Projekt „App für die Ju
 
 ## Umgebungen
 
-- **Test**: Supabase-Projekt `juki-test`, Werte stehen in `.env` (öffentliche Werte, nicht geheim). Oben in der App steht „TEST“.
+- **Echt** (seit 05.12.2026): Supabase-Projekt `juki-test`, Werte stehen in `.env` (öffentliche Werte, nicht geheim). Das Schild „TEST“ erscheint nur noch beim Entwickeln auf dem eigenen Rechner.
 - **Live**: kommt später, mit eigenen Werten im Veröffentlichungs-Ablauf.
 
 **Niemals ins Repository:** Datenbank-Passwort, Supabase Secret Key / `service_role`, Mail-Passwörter.

@@ -12,6 +12,7 @@ export const einladungsText = (gemeinde: string, code: string, v?: Veranstaltung
   `Hallo ${gemeinde}! ${v ? `Ihr seid bei „${v.titel}“ am ${datumLang(v.datum)} dabei. ` : ''}` +
   `Im JuKi Planer seht ihr Aufgaben, Zeitplan und Dateien und könnt Aufgaben übernehmen.\n\n` +
   `1. ${APP_ADRESSE()} öffnen\n2. „Gast einer Gemeinde? Mit Zugangscode anmelden“ antippen\n3. Code eingeben: ${code}\n\n` +
+  `Anleitung mit Bildern: ${APP_ADRESSE()}anleitung-gemeinden.pdf\n\n` +
   `Den Code bitte nur in eurer Gemeinde weitergeben.`
 
 async function kopieren(text: string): Promise<boolean> {
@@ -228,6 +229,7 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
   const [offen, setOffen] = useState<string | null>(null)
   const [neuOffen, setNeuOffen] = useState(false)
   const [neuName, setNeuName] = useState('')
+  const [neuEmail, setNeuEmail] = useState('')
   const [neuFehler, setNeuFehler] = useState('')
   const [frisch, setFrisch] = useState<{ gemeinde: string; code: string } | null>(null)
 
@@ -279,11 +281,15 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
   const anlegen = async (e: FormEvent) => {
     e.preventDefault()
     if (!neuName.trim()) return setNeuFehler('Bitte den Namen der Gemeinde eintragen.')
+    if (neuEmail.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(neuEmail.trim())) return setNeuFehler('Die Mail-Adresse sieht nicht richtig aus.')
     setLaeuft('neu')
-    const r = await gaesteAufruf({ aktion: 'anlegen', name: neuName.trim() })
+    const r = await gaesteAufruf({ aktion: 'anlegen', name: neuName.trim(), email: neuEmail.trim() || undefined })
     setLaeuft(null)
     if (!r.ok) return setNeuFehler(r.fehler)
     setNeuOffen(false)
+    setNeuEmail('')
+    if (r.daten.mail_an) meldung(`${neuName.trim()} ist angelegt. Die Willkommens-Mail mit Code und Anleitung ist an ${String(r.daten.mail_an)} raus.`)
+    else if (r.daten.mail_fehler) meldung(`${neuName.trim()} ist angelegt, aber: ${String(r.daten.mail_fehler)}`)
     setFrisch({ gemeinde: neuName.trim(), code: String(r.daten.code) })
     await laden()
   }
@@ -355,6 +361,14 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
             Name der Gemeinde
             <input value={neuName} maxLength={80} onChange={(e) => setNeuName(e.target.value)} placeholder="z. B. Kath. Gemeinde St. Josef" />
           </label>
+          <label>
+            Mail-Adresse der Gemeinde (freiwillig)
+            <input type="email" inputMode="email" value={neuEmail} maxLength={200} onChange={(e) => setNeuEmail(e.target.value)} placeholder="z. B. jugend@st-josef.de" />
+          </label>
+          <p className="meta" style={{ display: 'block', margin: 0 }}>
+            Mit Mail-Adresse bekommt die Gemeinde gleich eine Willkommens-Mail mit Zugangscode, Link zur App und der Anleitung mit Bildern
+            als PDF. Später gehen dorthin auch die Benachrichtigungen bei neuen Kommentaren.
+          </p>
           {neuFehler && (
             <p className="fehler" role="alert">
               {neuFehler}
@@ -394,9 +408,29 @@ function KontaktMail({ gemeinde, fertig }: { gemeinde: Gemeinde; fertig: (text: 
     const { error } = neu
       ? await supabase.from('gemeinde_kontakte').upsert({ gemeinde_id: gemeinde.id, email: neu, geaendert_am: new Date().toISOString() })
       : await supabase.from('gemeinde_kontakte').delete().eq('gemeinde_id', gemeinde.id)
+    if (error) {
+      setLaeuft(false)
+      return setFehler(fehlerText(error))
+    }
+    if (!neu) {
+      setLaeuft(false)
+      return fertig(`${gemeinde.name} bekommt keine Mails mehr.`)
+    }
+    // Neue Adresse: gleich die Willkommens-Mail mit Code und Anleitung schicken
+    const w = await gaesteAufruf({ aktion: 'willkommen', gemeinde_id: gemeinde.id })
     setLaeuft(false)
-    if (error) return setFehler(fehlerText(error))
-    await fertig(neu ? `${gemeinde.name} bekommt Benachrichtigungen jetzt auch per Mail.` : `${gemeinde.name} bekommt keine Mails mehr.`)
+    await fertig(
+      w.ok
+        ? `Gespeichert. Die Willkommens-Mail mit Code und Anleitung ist an ${neu} raus.`
+        : `Gespeichert, aber die Willkommens-Mail ging nicht raus: ${w.fehler}`,
+    )
+  }
+
+  const nochmal = async () => {
+    setLaeuft(true)
+    const w = await gaesteAufruf({ aktion: 'willkommen', gemeinde_id: gemeinde.id })
+    setLaeuft(false)
+    await fertig(w.ok ? String(w.daten.meldung) : w.fehler)
   }
 
   return (
@@ -406,13 +440,21 @@ function KontaktMail({ gemeinde, fertig }: { gemeinde: Gemeinde; fertig: (text: 
         <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="z. B. jugend@gemeinde-ost.de" maxLength={200} />
       </label>
       <p className="meta" style={{ display: 'block', margin: 0 }}>
-        Bei neuen Kommentaren bekommt die Gemeinde eine Mail und, wenn eingeschaltet, eine Nachricht aufs Handy. Leer lassen = keine Mails.
+        Beim Speichern einer neuen Adresse geht eine Willkommens-Mail mit Code und Anleitung raus. Bei neuen Kommentaren bekommt die
+        Gemeinde eine Mail und, wenn eingeschaltet, eine Nachricht aufs Handy. Leer lassen = keine Mails.
       </p>
       {fehler && <p className="fehler" role="alert">{fehler}</p>}
-      {email.trim() !== (gemeinde.email ?? '') && (
+      {email.trim() !== (gemeinde.email ?? '') ? (
         <button className="btn ghost" disabled={laeuft}>
           {laeuft ? 'Wird gespeichert …' : 'Mail speichern'}
         </button>
+      ) : (
+        gemeinde.email &&
+        !gemeinde.gesperrt && (
+          <button type="button" className="btn ghost" disabled={laeuft} onClick={() => void nochmal()}>
+            {laeuft ? 'Wird verschickt …' : 'Willkommens-Mail nochmal senden'}
+          </button>
+        )
       )}
     </form>
   )

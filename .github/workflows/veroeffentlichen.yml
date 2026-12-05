@@ -29,6 +29,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_UMGEBUNG: live # seit „Startklar machen“ (05.12.2026): kein Schild „TEST“ mehr
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
