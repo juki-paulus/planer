@@ -1,7 +1,7 @@
 // Etappe 7a: Erinnerungen aufs Handy einschalten, testen, ausschalten
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from './Icon'
-import { ausschalten, einschalten, inChromeOeffnen, istIPhone, istSamsung, pushStand, testen, type PushStand } from '../lib/push'
+import { ausschalten, einschalten, inChromeOeffnen, istIPhone, istSamsung, pushStand, testen, testenAufStartseite, type PushStand } from '../lib/push'
 
 /** Im Samsung-Browser vorab: Benachrichtigungen lieber in Chrome einschalten */
 function SamsungHinweis({ gast }: { gast?: boolean }) {
@@ -66,6 +66,8 @@ export function ErinnerungenKarte({ meldung }: { meldung: (text: string) => void
       </div>
     )
   if (e.stand === 'aus' && istSamsung()) return <SamsungHinweis />
+  // Nach ein paar Tagen verschwindet „Erinnerung testen“ von Heute (im Profil bleibt es)
+  if (e.stand === 'an' && !testenAufStartseite()) return null
   return (
     <button className="alertbtn" disabled={e.laeuft} onClick={() => void (e.stand === 'an' ? e.testen() : e.einschalten())}>
       <Icon name="bell" />
@@ -152,6 +154,7 @@ export function NachrichtenKarteGast({ meldung }: { meldung: (text: string) => v
       </div>
     )
   if (e.stand === 'aus' && istSamsung()) return <SamsungHinweis gast />
+  if (e.stand === 'an' && !testenAufStartseite()) return null
   return (
     <button className="alertbtn" disabled={e.laeuft} onClick={() => void (e.stand === 'an' ? e.testen() : e.einschalten())}>
       <Icon name="bell" />
