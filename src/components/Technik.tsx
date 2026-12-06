@@ -521,7 +521,7 @@ export function technikHinweise(d: Daten, ich: IchKurz): TechnikHinweis[] {
 export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boolean; vorschlagDatum?: string | null; schliessen: () => void }) {
   const navigate = useNavigate()
   const eigenerName = useAnmeldung().ich?.name ?? ''
-  const [f, setF] = useState({ titel: '', von: '', datum: '', ort: '', was: '', name: '', handy: '', email: '', technik: true, helfende: false, anzahl: '3', gemeinde: '' })
+  const [f, setF] = useState({ titel: '', von: '', datum: '', beginn: '', daAb: '', daBis: '', ort: '', was: '', name: '', handy: '', email: '', technik: true, helfende: false, anzahl: '3', gemeinde: '' })
   const [gemeinden, setGemeinden] = useState<{ id: string; name: string }[]>([])
   const [fehler, setFehler] = useState('')
   const [laeuft, setLaeuft] = useState(false)
@@ -531,7 +531,7 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
   useEffect(() => {
     if (!offen) return
     // „Von wem?“ mit dem eigenen Namen vorausfüllen (Owner, 04.12.); bei Gemeinde aus der Liste deren Name
-    setF({ titel: '', von: eigenerName, datum: vorschlagDatum ?? plusTage(heute(), 21), ort: '', was: '', name: '', handy: '', email: '', technik: true, helfende: false, anzahl: '3', gemeinde: '' })
+    setF({ titel: '', von: eigenerName, datum: vorschlagDatum ?? plusTage(heute(), 21), beginn: '', daAb: '', daBis: '', ort: '', was: '', name: '', handy: '', email: '', technik: true, helfende: false, anzahl: '3', gemeinde: '' })
     setFehler('')
     // Gemeinden zur Auswahl (gesperrte nicht)
     void supabase
@@ -545,6 +545,8 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
   const absenden = async (e: FormEvent) => {
     e.preventDefault()
     if (!f.von.trim() || !f.datum || !f.was.trim()) return setFehler('Bitte ausfüllen: von wem, wann und was gebraucht wird.')
+    if (!f.beginn || !f.daAb) return setFehler('Bitte angeben, wann es beginnt und ab wann die Leute von der JuKi da sein sollen.')
+    if (f.daBis && f.daBis <= f.daAb) return setFehler('„Fertig ca.“ muss nach „Da ab“ liegen.')
     if (!f.technik && !f.helfende) return setFehler('Wähle Technik, Helfende oder beides.')
     const anzahl = Math.max(1, Math.min(100, parseInt(f.anzahl) || 1))
     setLaeuft(true)
@@ -558,6 +560,9 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
       p_helfende: f.helfende ? anzahl : null,
       p_kontakt_name: f.name,
       p_kontakt_handy: f.handy,
+      p_beginn: f.beginn,
+      p_da_ab: f.daAb,
+      p_da_bis: f.daBis || null,
       p_kontakt_email: f.email,
       p_gemeinde: f.gemeinde || null,
     })
@@ -626,6 +631,23 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
             <input value={f.ort} onChange={setze('ort')} placeholder="z. B. Gemeindehaus" maxLength={120} />
           </label>
         </div>
+        <div className="two">
+          <label>
+            Beginn
+            <input type="time" value={f.beginn} onChange={setze('beginn')} />
+          </label>
+          <label>
+            JuKi-Team da ab
+            <input type="time" value={f.daAb} onChange={setze('daAb')} />
+          </label>
+        </div>
+        <label>
+          JuKi-Team fertig ca. (freiwillig)
+          <input type="time" value={f.daBis} onChange={setze('daBis')} />
+        </label>
+        <p className="meta" style={{ display: 'block', margin: 0 }}>
+          „Da ab“ = wann Technik oder Helfende vor Ort sein sollen, z. B. zum Aufbau. Die Zeiten landen im Zeitplan.
+        </p>
         <label>
           Was wird gebraucht?
           <textarea rows={3} value={f.was} onChange={setze('was')} maxLength={2000} placeholder="z. B. Licht und Ton für ein Konzert in der Kirche" />

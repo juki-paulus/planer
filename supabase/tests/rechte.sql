@@ -623,18 +623,25 @@ reset role;
 select test.als('Mia');
 select test.erlaubt($$insert into test.merk select 'anfrage-technik', public.anfrage_eintragen(
     'T: Konfi-Abschluss', 'Gemeinde Süd, per WhatsApp', current_date + 45, 'Kirche Süd', 'Ton und Licht für den Altarraum',
-    true, null, 'Frau Beispiel', '0170 0000000', 'beispiel@test.invalid')$$,
+    true, null, 'Frau Beispiel', '0170 0000000', 'beispiel@test.invalid', p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Mitglied trägt eine Technik-Anfrage von außen ein');
 select test.erlaubt($$insert into test.merk select 'anfrage-helfende', public.anfrage_eintragen(
-    '', 'Gemeinde Ost', current_date + 46, '', 'Kaffee ausschenken', false, 3, null, null, null)$$,
+    '', 'Gemeinde Ost', current_date + 46, '', 'Kaffee ausschenken', false, 3, null, null, null, p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Mitglied trägt eine Helfenden-Anfrage ein (ohne Ansprechperson)');
-select test.verboten($$select public.anfrage_eintragen('T: Nichts', 'X', current_date + 45, '', 'Etwas', false, null)$$,
+select test.verboten($$select public.anfrage_eintragen('T: Ohne Zeit', 'X', current_date + 45, '', 'Etwas', true, null)$$,
+  'Ohne Uhrzeiten (Beginn, JuKi-Team da ab) wird nichts eingetragen');
+select test.verboten($$select public.anfrage_eintragen('T: Zeit verdreht', 'X', current_date + 45, '', 'Etwas', true, null, p_beginn => '16:00', p_da_ab => '14:00', p_da_bis => '13:00')$$,
+  '„Bis“ vor „Da ab“ wird abgelehnt');
+select test.verboten($$select public.anfrage_eintragen('T: Nichts', 'X', current_date + 45, '', 'Etwas', false, null, p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Ohne Technik und ohne Helfende wird nichts eingetragen');
-select test.verboten($$select public.anfrage_eintragen('T: Mail', 'X', current_date + 45, '', 'Etwas', true, null, null, null, 'kaputt')$$,
+select test.verboten($$select public.anfrage_eintragen('T: Mail', 'X', current_date + 45, '', 'Etwas', true, null, null, null, 'kaputt', p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Falsche E-Mail-Adresse der Ansprechperson wird abgelehnt');
 select test.pruefe(test.anzahl($$select * from public.ansprechpersonen a join test.merk m on m.id = a.veranstaltung_id
     where m.name = 'anfrage-technik'$$) = 1,
   'Wer einträgt, sieht die Ansprechperson');
+select test.pruefe((select string_agg(to_char(z.uhrzeit, 'HH24:MI') || ' ' || z.was, ' | ' order by z.uhrzeit) from public.zeitplan_punkte z
+                    join test.merk m on m.id = z.veranstaltung_id where m.name = 'anfrage-technik') = '14:00 JuKi-Team da (Aufbau/Treffen) | 16:00 Beginn',
+  'Die Uhrzeiten stehen im Zeitplan der Anfrage');
 reset role;
 select test.pruefe((select v.sichtbarkeit || '/' || v.art || '/' || t.status from public.veranstaltungen v
                     join test.merk m on m.id = v.id join public.technik_anfragen t on t.veranstaltung_id = v.id
@@ -668,7 +675,7 @@ select test.verboten($$update public.technik_anfragen t set zustaendig_id = priv
   'Zuständig für eine Anfrage kann nur jemand aus der Technik sein');
 reset role;
 select test.als('Nord');
-select test.verboten($$select public.anfrage_eintragen('T: Gast', 'X', current_date + 45, '', 'Etwas', true, null)$$,
+select test.verboten($$select public.anfrage_eintragen('T: Gast', 'X', current_date + 45, '', 'Etwas', true, null, p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Gast kann keine Anfrage über diesen Weg eintragen');
 reset role;
 
@@ -677,10 +684,10 @@ update public.gemeinden set gesperrt = false where name = 'Test-Gemeinde Nord';
 select test.als('Mia');
 select test.erlaubt($$insert into test.merk select 'anfrage-nord', public.anfrage_eintragen(
     'T: Gemeindefest Nord', 'Gemeinde Nord, per Mail', current_date + 47, '', 'Zwei Boxen und ein Mikro',
-    true, null, null, null, null, 'e2000000-0000-4000-8000-000000000001')$$,
+    true, null, null, null, null, 'e2000000-0000-4000-8000-000000000001', p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Mitglied trägt eine Anfrage für eine Gemeinde aus der Liste ein');
 select test.verboten($$select public.anfrage_eintragen('T: Süd', 'Süd', current_date + 47, '', 'Etwas', true, null,
-    null, null, null, 'e2000000-0000-4000-8000-000000000002')$$,
+    null, null, null, 'e2000000-0000-4000-8000-000000000002', p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Gesperrte Gemeinde kann man nicht wählen');
 reset role;
 select test.pruefe((select t.angefragt_von_gemeinde::text || '/' || coalesce(t.angefragt_von_person::text, '-') from public.technik_anfragen t
@@ -1324,7 +1331,7 @@ reset role;
 \echo
 \echo '— Anfragen von Gemeinden'
 select test.als('Nord');
-select test.erlaubt($$select public.gast_anfrage_eintragen('T Krippenspiel Nord', current_date + 9, 'Gemeindehaus', '2 Mikros, 3 Leute Aufbau', true, 3, 'Frau Test', '0170 0000000')$$,
+select test.erlaubt($$select public.gast_anfrage_eintragen('T Krippenspiel Nord', current_date + 9, 'Gemeindehaus', '2 Mikros, 3 Leute Aufbau', true, 3, 'Frau Test', '0170 0000000', p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Gemeinde stellt selbst eine Anfrage');
 select test.pruefe(test.anzahl($$select * from public.veranstaltungen where titel = 'T Krippenspiel Nord' and anfrage_status = 'offen'
   and anfrage_gemeinde = 'e2000000-0000-4000-8000-000000000001' and wunsch_technik and wunsch_helfende = 3$$) = 1,
@@ -1332,15 +1339,16 @@ select test.pruefe(test.anzahl($$select * from public.veranstaltungen where tite
 select test.pruefe(test.anzahl($$select * from public.technik_anfragen t join public.veranstaltungen v on v.id = t.veranstaltung_id
   where v.titel = 'T Krippenspiel Nord'$$) = 0, '… noch ohne Technik-Anfrage (erst die Leitung verteilt)');
 select test.pruefe(test.anzahl($$select * from public.ansprechpersonen$$) = 0, '… die Ansprechperson sieht die Gemeinde nicht');
-select test.verboten($$select public.gast_anfrage_eintragen('T Zu spät', current_date - 1, '', 'Ton', true, null)$$, 'Keine Anfragen für vergangene Tage');
-select test.verboten($$select public.gast_anfrage_eintragen('', current_date + 3, '', 'Ton', true, null)$$, 'Ohne Titel keine Anfrage');
+select test.verboten($$select public.gast_anfrage_eintragen('T Ohne Zeit', current_date + 5, '', 'Ton', true, null)$$, 'Gemeinden müssen die Uhrzeiten angeben');
+select test.verboten($$select public.gast_anfrage_eintragen('T Zu spät', current_date - 1, '', 'Ton', true, null, p_beginn => '16:00', p_da_ab => '14:00')$$, 'Keine Anfragen für vergangene Tage');
+select test.verboten($$select public.gast_anfrage_eintragen('', current_date + 3, '', 'Ton', true, null, p_beginn => '16:00', p_da_ab => '14:00')$$, 'Ohne Titel keine Anfrage');
 select test.verboten($$select public.anfrage_verteilen((select id from public.veranstaltungen where titel = 'T Krippenspiel Nord'), true, null)$$,
   'Gemeinden verteilen ihre Anfrage nicht selbst');
 select test.verboten($$insert into public.anfrage_mails (veranstaltung_id, art, text)
   select id, 'antwort', 'x' from public.veranstaltungen where titel = 'T Krippenspiel Nord'$$, 'Gemeinden schreiben nicht direkt in den Mailverlauf');
 reset role;
 select test.als('Mia');
-select test.verboten($$select public.gast_anfrage_eintragen('T Mia', current_date + 3, '', 'Ton', true, null)$$, 'Mitglieder nutzen dafür „+ Anfrage“, nicht den Gast-Weg');
+select test.verboten($$select public.gast_anfrage_eintragen('T Mia', current_date + 3, '', 'Ton', true, null, p_beginn => '16:00', p_da_ab => '14:00')$$, 'Mitglieder nutzen dafür „+ Anfrage“, nicht den Gast-Weg');
 select test.pruefe(test.anzahl($$select * from public.veranstaltungen where titel = 'T Krippenspiel Nord'$$) = 0, 'Mitglieder sehen die offene Anfrage nicht');
 reset role;
 select test.als('Tim');
@@ -1384,7 +1392,7 @@ select test.als('Tim');
 select test.pruefe(test.anzahl($$select * from public.anfrage_mails where gemeinde_id is not null$$) = 1, 'Technik sieht die Nachrichten der Gemeinde');
 reset role;
 select test.als('Nord');
-select test.erlaubt($$select public.gast_anfrage_eintragen('T Zweite Anfrage', current_date + 12, '', 'Beamer', true, null)$$, 'Zweite Anfrage');
+select test.erlaubt($$select public.gast_anfrage_eintragen('T Zweite Anfrage', current_date + 12, '', 'Beamer', true, null, p_beginn => '16:00', p_da_ab => '14:00')$$, 'Zweite Anfrage');
 reset role;
 select test.als('Leitung');
 select test.verboten($$select public.anfrage_ablehnen((select id from public.veranstaltungen where titel = 'T Zweite Anfrage'), '  ')$$, 'Ablehnen nur mit Begründung');

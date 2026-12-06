@@ -470,7 +470,7 @@ const paulGast = await alsGast(gMail.body.code)
 pruefe(!!paulGast.c, 'St. Paul meldet sich mit Code an', paulGast.fehler ?? JSON.stringify(paulGast.r?.body))
 if (paulGast.c) {
   const eingangVorher = await zaehle(WILLKOMMEN, 'Anfrage eingegangen')
-  const ga = await paulGast.c.rpc('gast_anfrage_eintragen', { p_titel: 'E2E Krippenspiel', p_datum: bald, p_ort: 'Gemeindehaus', p_was: '2 Mikros, Boxen', p_technik: true, p_helfende: null, p_kontakt_name: null, p_kontakt_handy: null })
+  const ga = await paulGast.c.rpc('gast_anfrage_eintragen', { p_titel: 'E2E Krippenspiel', p_datum: bald, p_ort: 'Gemeindehaus', p_was: '2 Mikros, Boxen', p_technik: true, p_helfende: null, p_kontakt_name: null, p_kontakt_handy: null, p_beginn: '16:00', p_da_ab: '14:00', p_da_bis: '18:30' })
   pruefe(!ga.error && !!ga.data, 'Gemeinde stellt in der App eine Anfrage', ga.error?.message)
   const gaId = ga.data
   pruefe(!!(await warteAufMail(WILLKOMMEN, 'Anfrage eingegangen', eingangVorher, 30)), 'Die Gemeinde bekommt eine Eingangsbestätigung per Mail')
@@ -500,7 +500,7 @@ if (paulGast.c) {
   pruefe(st.status === 200 && st.body.gesendet === true && !!(await warteAufMail(WILLKOMMEN, 'Technik-Anfrage angenommen', anVorher, 20)),
     'Annahme geht per Mail an die Gemeinde (ohne eigene Ansprechperson)', JSON.stringify(st.body))
 
-  const ga2 = await paulGast.c.rpc('gast_anfrage_eintragen', { p_titel: 'E2E Gemeindefest', p_datum: bald, p_ort: '', p_was: '4 Leute für den Aufbau', p_technik: false, p_helfende: 4 })
+  const ga2 = await paulGast.c.rpc('gast_anfrage_eintragen', { p_titel: 'E2E Gemeindefest', p_datum: bald, p_ort: '', p_was: '4 Leute für den Aufbau', p_technik: false, p_helfende: 4, p_beginn: '15:00', p_da_ab: '13:00' })
   const abVorher = await zaehle(WILLKOMMEN, 'leider nicht möglich')
   const ab = await leitung.c.rpc('anfrage_ablehnen', { p_veranstaltung: ga2.data, p_grund: 'An dem Tag sind alle verplant' })
   const abMail = await warteAufMail(WILLKOMMEN, 'leider nicht möglich', abVorher, 30)

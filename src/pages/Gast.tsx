@@ -197,6 +197,9 @@ function GastAnfrageSheet({ offen, schliessen, fertig }: { offen: boolean; schli
   const [datum, setDatum] = useState('')
   const [ort, setOrt] = useState('')
   const [was, setWas] = useState('')
+  const [beginn, setBeginn] = useState('')
+  const [daAb, setDaAb] = useState('')
+  const [daBis, setDaBis] = useState('')
   const [technik, setTechnik] = useState(false)
   const [helfen, setHelfen] = useState(false)
   const [helfende, setHelfende] = useState('2')
@@ -210,6 +213,9 @@ function GastAnfrageSheet({ offen, schliessen, fertig }: { offen: boolean; schli
       setDatum('')
       setOrt('')
       setWas('')
+      setBeginn('')
+      setDaAb('')
+      setDaBis('')
       setTechnik(false)
       setHelfen(false)
       setHelfende('2')
@@ -223,6 +229,8 @@ function GastAnfrageSheet({ offen, schliessen, fertig }: { offen: boolean; schli
     e.preventDefault()
     if (!titel.trim() || !datum || !was.trim()) return setFehler('Bitte ausfüllen: was stattfindet, wann und was ihr braucht.')
     if (datum < heute()) return setFehler('Das Datum liegt in der Vergangenheit.')
+    if (!beginn || !daAb) return setFehler('Bitte angeben, wann es beginnt und ab wann die Leute von der JuKi da sein sollen.')
+    if (daBis && daBis <= daAb) return setFehler('„Fertig ca.“ muss nach „Da ab“ liegen.')
     const anzahl = helfen ? Number(helfende) : null
     if (helfen && (!Number.isInteger(anzahl) || anzahl! < 1 || anzahl! > 100)) return setFehler('Bitte zwischen 1 und 100 Helfende angeben.')
     setLaeuft(true)
@@ -236,6 +244,9 @@ function GastAnfrageSheet({ offen, schliessen, fertig }: { offen: boolean; schli
       p_helfende: anzahl,
       p_kontakt_name: name.trim() || null,
       p_kontakt_handy: handy.trim() || null,
+      p_beginn: beginn,
+      p_da_ab: daAb,
+      p_da_bis: daBis || null,
     })
     setLaeuft(false)
     if (error) return setFehler(fehlerText(error))
@@ -253,6 +264,23 @@ function GastAnfrageSheet({ offen, schliessen, fertig }: { offen: boolean; schli
           Wann?
           <input type="date" value={datum} min={heute()} onChange={(e) => setDatum(e.target.value)} />
         </label>
+        <div className="two">
+          <label>
+            Beginn
+            <input type="time" value={beginn} onChange={(e) => setBeginn(e.target.value)} />
+          </label>
+          <label>
+            JuKi-Leute da ab
+            <input type="time" value={daAb} onChange={(e) => setDaAb(e.target.value)} />
+          </label>
+        </div>
+        <label>
+          Fertig ca. (freiwillig)
+          <input type="time" value={daBis} onChange={(e) => setDaBis(e.target.value)} />
+        </label>
+        <p className="meta" style={{ margin: 0 }}>
+          „Da ab“ = wann Technik oder Helfende bei euch sein sollen, z. B. zum Aufbau.
+        </p>
         <label>
           Wo?
           <input value={ort} maxLength={120} onChange={(e) => setOrt(e.target.value)} placeholder="z. B. Gemeindehaus St. Josef" />

@@ -281,12 +281,15 @@ async function anfrageMelden(admin: SupabaseClient, art: 'anfrage_neu' | 'anfrag
     .maybeSingle()
   if (!v) return { ...erg, grund: 'Veranstaltung nicht gefunden' }
   const von = v.anfrage_von ? ` von ${einzeilig(v.anfrage_von)}` : ''
+  // Früheste Uhrzeit im Zeitplan = wann die JuKi-Leute da sein sollen (06.12.2026)
+  const { data: z } = await admin.from('zeitplan_punkte').select('uhrzeit').eq('veranstaltung_id', v.id).order('uhrzeit').limit(1)
+  const ab = z?.[0]?.uhrzeit ? `, ab ${String(z[0].uhrzeit).slice(0, 5)} Uhr` : ''
   if (art === 'anfrage_neu') {
     const wunsch = [v.wunsch_technik ? 'Technik' : '', v.wunsch_helfende ? `${v.wunsch_helfende} Helfende` : ''].filter(Boolean).join(' + ')
     await anPersonen(
       admin,
       await rolle(admin, 'ist_leitung'),
-      { titel: `Neue Anfrage${von}`, text: `${einzeilig(v.titel)} am ${datumKurz(v.datum)}${wunsch ? ` · ${wunsch}` : ''} – bitte verteilen`, url: `veranstaltungen/${v.id}`, tag: `anfrage-${v.id}` },
+      { titel: `Neue Anfrage${von}`, text: `${einzeilig(v.titel)} am ${datumKurz(v.datum)}${ab}${wunsch ? ` · ${wunsch}` : ''} – bitte verteilen`, url: `veranstaltungen/${v.id}`, tag: `anfrage-${v.id}` },
       erg,
     )
     return erg
@@ -295,7 +298,7 @@ async function anfrageMelden(admin: SupabaseClient, art: 'anfrage_neu' | 'anfrag
     await anPersonen(
       admin,
       await rolle(admin, 'ist_technik'),
-      { titel: `Neue Technik-Anfrage${von}`, text: `${einzeilig(v.titel)} am ${datumKurz(v.datum)}`, url: `veranstaltungen/${v.id}`, tag: `anfrage-${v.id}` },
+      { titel: `Neue Technik-Anfrage${von}`, text: `${einzeilig(v.titel)} am ${datumKurz(v.datum)}${ab}`, url: `veranstaltungen/${v.id}`, tag: `anfrage-${v.id}` },
       erg,
     )
     return erg
