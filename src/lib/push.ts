@@ -18,6 +18,26 @@ export const istIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (
 const istInstalliert = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
+// „Erinnerung testen“ auf der Startseite nur in den ersten Tagen nach dem Einschalten (Owner, 06.12.2026).
+// Im Profil bleibt der Knopf immer. Gemerkt pro Gerät; ohne Vermerk (früher eingeschaltet) → nicht mehr zeigen.
+const AN_SEIT = 'juki-push-an-seit'
+const TESTEN_TAGE = 3
+function anSeitMerken() {
+  try {
+    localStorage.setItem(AN_SEIT, String(Date.now()))
+  } catch {
+    /* privates Fenster o. Ä. – dann eben ohne */
+  }
+}
+export function testenAufStartseite(): boolean {
+  try {
+    const seit = Number(localStorage.getItem(AN_SEIT))
+    return !!seit && Date.now() - seit < TESTEN_TAGE * 24 * 3600_000
+  } catch {
+    return false
+  }
+}
+
 /** Samsung Internet: Benachrichtigungen hängen dort auf manchen Handys (Test 05.12.2026) – in Chrome klappt es */
 export const istSamsung = () => /SamsungBrowser/.test(navigator.userAgent)
 
@@ -123,6 +143,7 @@ async function einschaltenSchritte(): Promise<Ergebnis> {
       p_geraet: geraetName(),
     })
     if (e) return { ok: false, text: 'Das Gerät konnte nicht gespeichert werden. Bitte nochmal versuchen.' }
+    anSeitMerken()
     return { ok: true, text: 'Erinnerungen sind an. Tipp auf „Erinnerung testen“, um es auszuprobieren.' }
   }
 }
