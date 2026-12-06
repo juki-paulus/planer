@@ -186,7 +186,7 @@ function AnfrageVerteilen({ v, d, ich, geaendert }: { v: Veranstaltung; d: Daten
         <input type="checkbox" checked={technik} onChange={(e) => setTechnik(e.target.checked)} /> An die Technik
       </label>
       <label className="cb">
-        <input type="checkbox" checked={helfen} onChange={(e) => setHelfen(e.target.checked)} /> Helfende suchen (alle sehen die Anfrage)
+        <input type="checkbox" checked={helfen} onChange={(e) => setHelfen(e.target.checked)} /> Helfende suchen
         {helfen && (
           <input
             type="number"
@@ -200,6 +200,9 @@ function AnfrageVerteilen({ v, d, ich, geaendert }: { v: Veranstaltung; d: Daten
           />
         )}
       </label>
+      <p className="meta" style={{ display: 'block', margin: 0 }}>
+        Technik: nur die Technik sieht die Anfrage und bekommt eine Nachricht. Helfende: alle Mitglieder sehen die Suche.
+      </p>
       {fehler && (
         <p className="fehler" role="alert">
           {fehler}

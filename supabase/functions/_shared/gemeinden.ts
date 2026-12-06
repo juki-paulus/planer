@@ -106,10 +106,11 @@ export async function willkommenSenden(admin: SupabaseClient, gemeindeId: string
       `App: ${app}\n` +
       `Zugangscode: ${code}\n\n` +
       `SO GEHT'S\n` +
-      `1. Den Link in Safari (iPhone) oder Chrome (Android) öffnen.\n` +
+      `1. Den Link in Safari (iPhone) oder Chrome (Android) öffnen. Auf Samsung-Handys bitte Chrome nehmen, nicht den Samsung-Browser – dort klappen die Nachrichten oft nicht.\n` +
       `2. Auf den Home-Bildschirm legen: iPhone: unten „Teilen“ → „Zum Home-Bildschirm“. Android: oben rechts ⋮ → „App installieren“.\n` +
       `3. Die App vom Home-Bildschirm öffnen, „Gast einer Gemeinde? Mit Zugangscode anmelden“ antippen und den Code eingeben.\n` +
-      `4. Auf eurer Startseite „Nachrichten einschalten“ – dann kommen neue Kommentare auch aufs Handy.\n\n` +
+      `4. Auf eurer Startseite „Nachrichten einschalten“ – dann kommen neue Kommentare und Rückfragen auch aufs Handy.\n\n` +
+      `Ihr braucht Technik oder helfende Hände von der JuKi? Auf eurer Startseite unten „+ Anfrage stellen“. Rückfragen dazu beantwortet ihr direkt in der App.\n\n` +
       (pdf ? `Die ausführliche Anleitung mit Bildern hängt als PDF an.\n` : `Die ausführliche Anleitung mit Bildern: ${app}anleitung-gemeinden.pdf\n`) +
       `Der Code gilt für eure ganze Gemeinde. Bitte gebt ihn nur innerhalb eurer Gemeinde weiter.\n\n` +
       `Fragen? Antwortet einfach auf diese Mail.`

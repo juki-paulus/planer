@@ -1,7 +1,24 @@
 // Etappe 7a: Erinnerungen aufs Handy einschalten, testen, ausschalten
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from './Icon'
-import { ausschalten, einschalten, istIPhone, pushStand, testen, type PushStand } from '../lib/push'
+import { ausschalten, einschalten, inChromeOeffnen, istIPhone, istSamsung, pushStand, testen, type PushStand } from '../lib/push'
+
+/** Im Samsung-Browser vorab: Benachrichtigungen lieber in Chrome einschalten */
+function SamsungHinweis({ gast }: { gast?: boolean }) {
+  if (!istSamsung()) return null
+  return (
+    <div className="card note">
+      <b>Tipp für Samsung-Handys</b>
+      <p className="meta" style={{ display: 'block' }}>
+        Im Samsung-Browser klappen {gast ? 'Nachrichten' : 'Erinnerungen'} oft nicht. Öffnet die App in <b>Chrome</b>, meldet{gast ? ' euch' : ' dich'} dort
+        an und {gast ? 'schaltet' : 'schalte'} sie dort ein. Am besten dann über ⋮ → <b>„App installieren“</b> aufs Handy legen.
+      </p>
+      <button className="btn wide" onClick={inChromeOeffnen}>
+        In Chrome öffnen
+      </button>
+    </div>
+  )
+}
 
 export function useErinnerungen(meldung: (text: string) => void) {
   const [stand, setStand] = useState<PushStand>('laedt')
@@ -48,6 +65,7 @@ export function ErinnerungenKarte({ meldung }: { meldung: (text: string) => void
         </p>
       </div>
     )
+  if (e.stand === 'aus' && istSamsung()) return <SamsungHinweis />
   return (
     <button className="alertbtn" disabled={e.laeuft} onClick={() => void (e.stand === 'an' ? e.testen() : e.einschalten())}>
       <Icon name="bell" />
@@ -88,6 +106,14 @@ export function ErinnerungenProfil({ meldung }: { meldung: (text: string) => voi
         <p className="meta" style={{ display: 'block' }}>
           {text[e.stand]}
         </p>
+        {e.stand === 'aus' && istSamsung() && (
+          <p className="meta" style={{ display: 'block' }}>
+            Im Samsung-Browser klappt das oft nicht.{' '}
+            <button className="btn sm ghost" onClick={inChromeOeffnen}>
+              In Chrome öffnen
+            </button>
+          </p>
+        )}
         {e.stand === 'aus' && (
           <button className="btn wide" disabled={e.laeuft} onClick={() => void e.einschalten()}>
             Erinnerungen einschalten
@@ -125,13 +151,14 @@ export function NachrichtenKarteGast({ meldung }: { meldung: (text: string) => v
         </p>
       </div>
     )
+  if (e.stand === 'aus' && istSamsung()) return <SamsungHinweis gast />
   return (
     <button className="alertbtn" disabled={e.laeuft} onClick={() => void (e.stand === 'an' ? e.testen() : e.einschalten())}>
       <Icon name="bell" />
       <span>
         <b>{e.stand === 'an' ? 'Nachricht testen' : 'Nachrichten einschalten'}</b>
         <br />
-        <small>{e.laeuft ? 'Einen Moment …' : e.stand === 'an' ? 'So erscheint ein neuer Kommentar auf dem Handy' : 'Bei neuen Kommentaren kommt eine Nachricht aufs Handy'}</small>
+        <small>{e.laeuft ? 'Einen Moment …' : e.stand === 'an' ? 'So erscheint ein neuer Kommentar auf dem Handy' : 'Bei neuen Kommentaren und Rückfragen kommt eine Nachricht aufs Handy'}</small>
       </span>
     </button>
   )

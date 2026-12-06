@@ -18,7 +18,14 @@ export const istIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (
 const istInstalliert = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
-const istSamsung = () => /SamsungBrowser/.test(navigator.userAgent)
+/** Samsung Internet: Benachrichtigungen hängen dort auf manchen Handys (Test 05.12.2026) – in Chrome klappt es */
+export const istSamsung = () => /SamsungBrowser/.test(navigator.userAgent)
+
+/** Öffnet die aktuelle Seite in Chrome (Android-„Intent“-Link; klappt aus dem Samsung-Browser heraus) */
+export function inChromeOeffnen() {
+  const ziel = `${location.host}${location.pathname}${location.search}`
+  location.href = `intent://${ziel}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`
+}
 
 /** Manche Browser (z. B. Samsung Internet, eingebaute Browser anderer Apps) antworten bei einzelnen Schritten nie.
  *  Damit der Knopf nicht ewig „Einen Moment …“ zeigt, bricht jeder Schritt nach einer Weile ab. */
