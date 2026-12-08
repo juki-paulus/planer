@@ -31,13 +31,15 @@ export type Veranstaltung = {
   wunschHelfende: number | null
 }
 
-/** Datei als Link, an einer Veranstaltung oder am Konzept (dann in allen Aufführungen sichtbar) */
+/** Datei als Link oder hochgeladen, an einer Veranstaltung oder am Konzept (dann in allen Aufführungen sichtbar) */
 export type Datei = {
   id: string
   veranstaltungId: string | null
   konzeptId: string | null
   titel: string
   link: string | null
+  /** Hochgeladene Datei im Speicher „dateien“ (statt Link) */
+  speicherPfad: string | null
   personId: string | null
   gemeindeId: string | null
   erstelltAm: string
@@ -122,7 +124,7 @@ async function ladeAlles(): Promise<Daten> {
     supabase.from('zeitplan_punkte').select('id, veranstaltung_id, uhrzeit, was').order('uhrzeit'),
     supabase.from('kommentare').select('aufgabe_id'),
     supabase.from('konzepte').select('id, name'),
-    supabase.from('dateien').select('id, veranstaltung_id, konzept_id, titel, link, person_id, gemeinde_id, erstellt_am').order('erstellt_am'),
+    supabase.from('dateien').select('id, veranstaltung_id, konzept_id, titel, link, speicher_pfad, person_id, gemeinde_id, erstellt_am').order('erstellt_am'),
     // Kontaktdaten von außen: nur Technik, Leitung, wer eingetragen hat und die Veranstaltungsleitung
     supabase.from('ansprechpersonen').select('veranstaltung_id, name, handy, email'),
     supabase.from('veranstaltung_gemeinden').select('veranstaltung_id, gemeinde_id'),
@@ -217,6 +219,7 @@ async function ladeAlles(): Promise<Daten> {
       konzeptId: r.konzept_id,
       titel: r.titel,
       link: r.link,
+      speicherPfad: r.speicher_pfad,
       personId: r.person_id,
       gemeindeId: r.gemeinde_id,
       erstelltAm: r.erstellt_am,
@@ -504,7 +507,7 @@ export const offeneDefekte = (b: Bestand, teilId: string) => b.defekte.filter((x
  * Foto verkleinern, bevor es hochgeladen wird: längste Seite max. 1280 px, JPEG,
  * Qualität so lange senken, bis es unter ca. 300 KB ist.
  */
-export async function fotoVerkleinern(datei: File, zielBytes = 300_000): Promise<Blob> {
+export async function fotoVerkleinern(datei: File, zielBytes = 300_000, laengsteSeite = 1280): Promise<Blob> {
   const url = URL.createObjectURL(datei)
   try {
     const bild = await new Promise<HTMLImageElement>((ok, nein) => {
@@ -513,7 +516,7 @@ export async function fotoVerkleinern(datei: File, zielBytes = 300_000): Promise
       i.onerror = () => nein(new Error('Bild lässt sich nicht öffnen'))
       i.src = url
     })
-    let max = 1280
+    let max = laengsteSeite
     for (;;) {
       const f = Math.min(1, max / Math.max(bild.naturalWidth, bild.naturalHeight))
       const c = document.createElement('canvas')

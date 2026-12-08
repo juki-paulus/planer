@@ -5,6 +5,7 @@ import { Avatar, Sheet, useMeldung } from '../components/Bausteine'
 import { AufgabeSheet, AufgabeZeile, personName, type Ergebnis } from '../components/Veranstaltung'
 import { KonzeptSheet, KonzeptZeile, Nachbesprechung, NochmalSheet } from '../components/Archiv'
 import { DateienReiter, LinkSheet } from '../components/Dateien'
+import { HochladenSheet } from '../components/DateiHochladen'
 import { Sitzung } from '../components/Sitzung'
 import { AnfrageKarte, KontaktSheet, TechnikReiter } from '../components/Technik'
 import { GaesteKarte } from '../components/Gaeste'
@@ -38,7 +39,7 @@ export function VeranstaltungDetail() {
   const ort = useLocation()
   const [reiter, setReiter] = useState<Reiter>(() => (ort.state as { reiter?: Reiter } | null)?.reiter ?? 'aufgaben')
   const [aufgabeId, setAufgabeId] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<null | 'zeitplan' | 'bearbeiten' | 'neu' | 'eingeladene' | 'konzept' | 'nochmal' | 'link' | 'kontakt'>(null)
+  const [sheet, setSheet] = useState<null | 'zeitplan' | 'bearbeiten' | 'neu' | 'eingeladene' | 'konzept' | 'nochmal' | 'link' | 'hochladen' | 'kontakt'>(null)
   const [sitzung, setSitzung] = useState(false)
   const [meldung, zeigeMeldung] = useMeldung()
 
@@ -163,7 +164,7 @@ export function VeranstaltungDetail() {
           <AufgabenReiter v={v} d={daten} ich={ich} oeffnen={(a) => setAufgabeId(a.id)} ausfuehren={ausfuehren} neu={() => setSheet('neu')} />
         )}
         {reiter === 'technik' && <TechnikReiter v={v} d={daten} ich={ich} geaendert={nachAenderung} />}
-        {reiter === 'dateien' && <DateienReiter v={v} d={daten} ich={ich} hinzufuegen={() => setSheet('link')} geaendert={nachAenderung} />}
+        {reiter === 'dateien' && <DateienReiter v={v} d={daten} ich={ich} hinzufuegen={() => setSheet('link')} hochladen={() => setSheet('hochladen')} geaendert={nachAenderung} />}
         {reiter === 'wer' && <WerMachtWas v={v} d={daten} ich={ich} geaendert={nachAenderung} eingeladeneAendern={() => setSheet('eingeladene')} />}
       </main>
 
@@ -183,6 +184,16 @@ export function VeranstaltungDetail() {
       <KonzeptSheet offen={sheet === 'konzept'} v={v} d={daten} schliessen={() => setSheet(null)} />
       <NochmalSheet offen={sheet === 'nochmal'} v={v} d={daten} ich={ich} schliessen={() => setSheet(null)} />
       <LinkSheet offen={sheet === 'link'} v={v} d={daten} schliessen={() => setSheet(null)} fertig={async (t) => { setSheet(null); await nachAenderung(t) }} />
+      <HochladenSheet
+        offen={sheet === 'hochladen'}
+        veranstaltungId={v.id}
+        konzept={v.konzeptId ? { id: v.konzeptId, name: daten.konzepte.get(v.konzeptId) ?? v.titel } : null}
+        schliessen={() => setSheet(null)}
+        fertig={async (t) => {
+          setSheet(null)
+          await nachAenderung(t)
+        }}
+      />
       <KontaktSheet offen={sheet === 'kontakt'} v={v} d={daten} schliessen={() => setSheet(null)} fertig={async (t) => { setSheet(null); await nachAenderung(t) }} />
       <EingeladeneSheet offen={sheet === 'eingeladene'} v={v} d={daten} schliessen={() => setSheet(null)} fertig={async (t) => { setSheet(null); await nachAenderung(t) }} />
       {meldung}

@@ -565,6 +565,15 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
     }
   }
 
+  // 5b. Hochgeladene Dateien, auf die kein Eintrag mehr zeigt (Papierkorb endgültig geleert), älter als 1 Tag
+  const { data: verwaist } = await admin.rpc('verwaiste_dateien')
+  const wegDateien = ((verwaist ?? []) as string[]).filter(Boolean)
+  if (wegDateien.length) {
+    const { error: wegFehler } = await admin.storage.from('dateien').remove(wegDateien)
+    if (wegFehler) console.error('erinnerungen: Dateien nicht aufgeräumt', wegFehler)
+    else zaehler.aufgeraeumt += wegDateien.length
+  }
+
   // 6. Alte Einträge „schon verschickt“ nach 90 Tagen löschen
   await admin.from('erinnerungen_gesendet').delete().lt('gesendet_am', new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString())
 

@@ -43,6 +43,7 @@ Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables �
 | `functions/geraete` | Warnmail „Neue Anmeldung“ und „Das war ich nicht“ (alle Geräte abmelden) |
 | `migrations/…_loeschfrist_protokoll_kopie.sql` | Löschfrist: Ansprechpersonen, Mailverlauf und Leih-Protokolle 1 Jahr nach der Veranstaltung (pg_cron jede Nacht); `leih_protokolle.kopie_an` für eine Protokoll-Kopie |
 | `migrations/…_papierkorb.sql` | Papierkorb für Veranstaltungen und Dateien (`veranstaltung_in_papierkorb`, `datei_in_papierkorb`, `papierkorb`, `papierkorb_wiederherstellen`, `papierkorb_endgueltig_loeschen`); nach 30 Tagen endgültig. Entfernte Mitglieder nach 30 Tagen endgültig gelöscht; Kommentare bleiben („Ehemaliges Mitglied“) |
+| `migrations/…_datei_upload.sql` | Dateien hochladen: privater Speicher „dateien“ (25 MB pro Datei, nur erlaubte Dateiarten), hochladen darf, wer die Veranstaltung sieht (auch Gemeinden), öffnen, wer einen sichtbaren Eintrag sieht; `verwaiste_dateien()` für den Morgen-Lauf, `speicher_belegt()` für die Leitung; „Nochmal aufführen“ nimmt hochgeladene Dateien mit |
 | `templates/` | Deutsche Mail-Vorlagen (Code, Einladung) |
 
 ## Wer darf was? (Kurzfassung der Rechte-Regeln)
@@ -62,7 +63,8 @@ Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables �
 | Bestand sehen/anlegen/bearbeiten, Defekte, Inventur | – | ✓ | ✓ | – |
 | Lager-Teile löschen | – | – | ✓ | – |
 | Veranstaltung in den Papierkorb | als Veranstaltungsleitung | als Veranstaltungsleitung | ✓ | – |
-| Datei (Link) in den Papierkorb | eigene, als Veranstaltungsleitung | eigene, als Veranstaltungsleitung | ✓ | eigene |
+| Datei hochladen / Link hinzufügen | wenn sichtbar (Konzept: ✓) | wenn sichtbar (Konzept: ✓) | ✓ | wenn eingeladen |
+| Datei (hochgeladen oder Link) in den Papierkorb | eigene, als Veranstaltungsleitung | eigene, als Veranstaltungsleitung | ✓ | eigene |
 | Papierkorb: wiederherstellen, endgültig löschen | was man selbst gelöscht hat | was man selbst gelöscht hat | alles | – |
 | Leute einladen, Rollen, Entfernen, Gemeinden sperren | – | – | ✓ | – |
 | E-Mail-Adressen | nur eigene | nur eigene | alle | – |
