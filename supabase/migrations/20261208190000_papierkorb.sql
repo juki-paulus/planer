@@ -254,8 +254,8 @@ begin
      or not (case when x.veranstaltung_id is not null then privat.darf_sehen(x.veranstaltung_id)
                   when x.konzept_id is not null then privat.darf_konzept_sehen(x.konzept_id)
                   else privat.ist_person() end)
-     or not (x.person_id = privat.ich() or x.gemeinde_id = privat.meine_gemeinde() or privat.ist_leitung()
-             or (x.veranstaltung_id is not null and privat.darf_verwalten(x.veranstaltung_id))) then
+     or not coalesce(x.person_id = privat.ich() or x.gemeinde_id = privat.meine_gemeinde() or privat.ist_leitung()
+             or (x.veranstaltung_id is not null and privat.darf_verwalten(x.veranstaltung_id)), false) then
     raise exception 'Löschen dürfen nur, wer die Datei hinzugefügt hat, die Veranstaltungsleitung und die Leitung.' using errcode = '42501';
   end if;
   update public.dateien set geloescht_am = now(), geloescht_von = privat.ich(), geloescht_von_gemeinde = privat.meine_gemeinde()
