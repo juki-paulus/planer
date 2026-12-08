@@ -3,7 +3,7 @@
 // Was erlaubt ist, entscheiden die Rechte-Regeln der Datenbank (privat.meine_gemeinde()).
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
-import { Avatar, LogoMarke, Sheet, useMeldung } from '../components/Bausteine'
+import { Avatar, LogoMarke, Sheet, UmgebungsSchild, useMeldung } from '../components/Bausteine'
 import { Icon } from '../components/Icon'
 import { UpdateHinweis } from '../components/UpdateHinweis'
 import { linkPruefen } from '../components/Dateien'
@@ -14,7 +14,7 @@ import { KalenderKnopf, veranstaltungEintrag } from '../components/Kalender'
 import { personName, zustaendigName } from '../components/Veranstaltung'
 import { Status } from './Status'
 import { NachrichtenKarteGast } from '../components/Erinnerungen'
-import { istTest } from '../lib/config'
+import { speicherName } from '../lib/config'
 import { supabase } from '../lib/supabase'
 import { useAnmeldung, type Gast } from '../lib/anmeldung'
 import {
@@ -60,7 +60,7 @@ function GastKopf({ titel, sub, zurueck }: { titel: string; sub?: string; zuruec
         ) : (
           <span className="appn">
             <LogoMarke />
-            JuKi Planer {istTest && <span className="badge-test">TEST</span>}
+            JuKi Planer <UmgebungsSchild />
           </span>
         )}
         {!zurueck && (
@@ -349,14 +349,14 @@ const SO_GEHTS = 'juki-gast-so-gehts'
 // Browser-Speicher kann fehlen oder gesperrt sein → dann erscheint die Karte eben wieder
 const gemerkt = (k: string) => {
   try {
-    return localStorage.getItem(k) === '1'
+    return localStorage.getItem(speicherName(k)) === '1'
   } catch {
     return false
   }
 }
 const merken = (k: string) => {
   try {
-    localStorage.setItem(k, '1')
+    localStorage.setItem(speicherName(k), '1')
   } catch {
     /* egal */
   }

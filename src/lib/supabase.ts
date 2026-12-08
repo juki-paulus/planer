@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { config } from './config'
+import { config, speicherName } from './config'
 
 // --- Angemeldet bleiben ----------------------------------------------------------------------
 // Die Anmeldung liegt im Speicher des Browsers (localStorage). Damit wir später sehen können,
@@ -7,9 +7,18 @@ import { config } from './config'
 // und schreiben ein kleines Protokoll, wenn die Anmeldung gelöscht wird, ohne dass jemand
 // auf „Abmelden“ getippt hat. Es enthält keine Schlüssel, nur Uhrzeit und Fehlercode.
 
-const PROTOKOLL = 'juki-abmeldung'
-const WAR_ANGEMELDET = 'juki-war-angemeldet'
-const istAnmeldeSchluessel = (k: string) => k.startsWith('sb-') && k.endsWith('-auth-token')
+const PROTOKOLL = speicherName('juki-abmeldung')
+const WAR_ANGEMELDET = speicherName('juki-war-angemeldet')
+// Name, unter dem supabase-js die Anmeldung speichert (Standard: sb-<Projekt>-auth-token). Nur der eigene zählt –
+// auf demselben Gerät kann auch die Anmeldung der Probe-App (anderes Projekt) liegen.
+const ANMELDE_SCHLUESSEL = (() => {
+  try {
+    return `sb-${new URL(config.supabaseUrl).hostname.split('.')[0]}-auth-token`
+  } catch {
+    return 'sb-fehlt-auth-token'
+  }
+})()
+const istAnmeldeSchluessel = (k: string) => k === ANMELDE_SCHLUESSEL
 
 /** Letzte Antwort beim Erneuern der Anmeldung (nur Status und Fehlercode) */
 let letzteErneuerung: { zeit: string; status: number; code?: string } | null = null

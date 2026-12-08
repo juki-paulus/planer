@@ -2,9 +2,8 @@ import { NavLink, Outlet, Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 import { UpdateHinweis } from './UpdateHinweis'
-import { istTest } from '../lib/config'
 import { useAnmeldung } from '../lib/anmeldung'
-import { Avatar, LogoMarke } from './Bausteine'
+import { Avatar, LogoMarke, UmgebungsSchild } from './Bausteine'
 
 type NavPunkt = { pfad: string; label: string; icon: IconName; nurFuer?: 'technik' | 'leitung' }
 
@@ -50,7 +49,7 @@ export function Kopf({ titel, sub, zurueck, aktionen }: { titel: string; sub?: R
         ) : (
           <span className="appn">
             <LogoMarke />
-            JuKi Planer {istTest && <span className="badge-test">TEST</span>}
+            JuKi Planer <UmgebungsSchild />
           </span>
         )}
         <span style={{ display: 'flex', gap: 8 }}>

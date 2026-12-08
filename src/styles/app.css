@@ -61,6 +61,8 @@ a { color: var(--acc); }
   background: #ffb35c; color: #0e2f44; font-weight: 800; font-size: 12px; letter-spacing: .06em;
   border-radius: 6px; padding: 2px 8px;
 }
+/* Probe-App: kräftiges Orange, damit man sie nie mit der echten App verwechselt */
+.badge-probe { background: #f07c00; color: #fff; }
 
 .main { flex: 1; padding: 14px 14px calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 24px); }
 .main h3 { font-size: 14px; font-weight: 700; color: var(--mut); margin: 20px 4px 8px; }

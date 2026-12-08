@@ -19,6 +19,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 import { einzeilig, MailFehler, mailEingerichtet, mailSenden } from '../_shared/postausgang.ts'
 import { einladungSenden } from '../_shared/gemeinden.ts'
+import { APP_ADRESSE, APP_PFAD } from '../_shared/app.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 
@@ -42,8 +43,7 @@ const nurApikey: typeof fetch = (eingabe, init = {}) => {
 
 const ERLAUBT = ['https://juki-paulus.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173']
 // Pfad der App (für Links in den Benachrichtigungen) und Kontakt für die Push-Dienste
-const APP_PFAD = '/planer/'
-const KONTAKT = 'https://juki-paulus.github.io/planer/'
+const KONTAKT = APP_ADRESSE
 
 class Hinweis extends Error {
   constructor(public status: number, message: string) {
