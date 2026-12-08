@@ -267,7 +267,7 @@ end $$;
 -- Leitung: alles. Sonst: wer ihn gelöscht hat.
 create function privat.papierkorb_darf(p_geloescht_von uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select privat.ist_leitung() or (privat.ich() is not null and p_geloescht_von = privat.ich())
+  select privat.ist_leitung() or coalesce(p_geloescht_von = privat.ich(), false)
 $$;
 revoke all on function privat.papierkorb_darf(uuid) from public, anon;
 grant execute on function privat.papierkorb_darf(uuid) to authenticated;

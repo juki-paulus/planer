@@ -1497,6 +1497,10 @@ select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, link)
 select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Gast-Datei'))$$,
   'Gemeinde legt ihre Datei in den Papierkorb');
 reset role;
+select test.als('Mia');
+select test.verboten($$select public.papierkorb_wiederherstellen('datei', (select id from public.dateien where titel = 'T: Gast-Datei'))$$,
+  'Von Gemeinden Gelöschtes holt nur die Leitung zurück');
+reset role;
 select test.als('Leitung');
 select test.pruefe(test.anzahl($$select * from public.papierkorb() where titel = 'T: Gast-Datei' and geloescht_von = 'Test-Gemeinde Nord'$$) = 1,
   'Leitung sieht, welche Gemeinde die Datei gelöscht hat');
