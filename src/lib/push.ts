@@ -5,6 +5,7 @@
 
 import { supabase } from './supabase'
 import { funktionsFehler } from './anmeldung'
+import { speicherName } from './config'
 
 export type PushStand =
   | 'laedt'
@@ -20,7 +21,7 @@ const istInstalliert = () =>
 
 // „Erinnerung testen“ auf der Startseite nur in den ersten Tagen nach dem Einschalten (Owner, 06.12.2026).
 // Im Profil bleibt der Knopf immer. Gemerkt pro Gerät; ohne Vermerk (früher eingeschaltet) → nicht mehr zeigen.
-const AN_SEIT = 'juki-push-an-seit'
+const AN_SEIT = speicherName('juki-push-an-seit')
 const TESTEN_TAGE = 3
 function anSeitMerken() {
   try {

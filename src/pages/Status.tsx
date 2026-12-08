@@ -101,8 +101,14 @@ export function Status() {
           <StatusZeile farbe="" titel={`Version ${config.version}`} text={`Stand ${config.commit} · gebaut ${new Date(config.buildZeit).toLocaleString('de-DE')}`} />
           <StatusZeile
             farbe={config.umgebung === 'live' ? 'grn' : 'org'}
-            titel={config.umgebung === 'live' ? 'Live-Umgebung' : 'Test-Umgebung'}
-            text={config.umgebung === 'live' ? 'Echte Daten' : 'Nur erfundene Daten verwenden'}
+            titel={config.umgebung === 'live' ? 'Live-Umgebung' : config.umgebung === 'probe' ? 'Probe-App' : 'Test-Umgebung'}
+            text={
+              config.umgebung === 'live'
+                ? 'Echte Daten'
+                : config.umgebung === 'probe'
+                  ? 'Kopie der echten Daten – was du hier änderst, landet nicht in der echten App'
+                  : 'Nur erfundene Daten verwenden'
+            }
           />
         </div>
       </main>

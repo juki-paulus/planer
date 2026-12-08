@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { abmeldehinweis, supabase } from '../lib/supabase'
-import { istTest } from '../lib/config'
+import { speicherName } from '../lib/config'
 import { Icon } from '../components/Icon'
-import { LogoMarke } from '../components/Bausteine'
+import { LogoMarke, UmgebungsSchild } from '../components/Bausteine'
 import { funktionsFehler } from '../lib/anmeldung'
 import { imBrowserOeffnen, istIphoneImBrowser, miniBrowser } from '../lib/geraete'
 
@@ -12,7 +12,7 @@ const WARTEZEIT = 60 // Sekunden bis zum nächsten Code (wie in Supabase eingest
 export function Anmelden() {
   const [schritt, setSchritt] = useState<'email' | 'code' | 'gast'>('email')
   const [gastCode, setGastCode] = useState('')
-  const [email, setEmail] = useState(() => localStorage.getItem('juki-letzte-email') ?? '')
+  const [email, setEmail] = useState(() => localStorage.getItem(speicherName('juki-letzte-email')) ?? '')
   const [code, setCode] = useState('')
   const [laeuft, setLaeuft] = useState(false)
   const [fehler, setFehler] = useState('')
@@ -27,7 +27,7 @@ export function Anmelden() {
   const [abgemeldet] = useState(() => abmeldehinweis())
 
   const zumCode = (adresse: string, wartezeit: number) => {
-    localStorage.setItem('juki-letzte-email', adresse)
+    localStorage.setItem(speicherName('juki-letzte-email'), adresse)
     setEmail(adresse)
     setSchritt('code')
     setCode('')
@@ -132,7 +132,7 @@ export function Anmelden() {
         <div className="hrow">
           <span className="appn">
             <LogoMarke />
-            JuKi Planer {istTest && <span className="badge-test">TEST</span>}
+            JuKi Planer <UmgebungsSchild />
           </span>
           <Link to="/status" className="hbtn" aria-label="Status und Version">
             <Icon name="info" />
