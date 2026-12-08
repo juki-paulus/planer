@@ -1518,8 +1518,15 @@ select test.pruefe(exists (select 1 from public.dateien where titel = 'T: Papier
 select test.pruefe(not exists (select 1 from public.personen where id = 'e1000000-0000-4000-8000-000000000007')
   and not exists (select 1 from auth.users where id = 'e0000000-0000-4000-8000-000000000007'),
   'Entferntes Mitglied nach 30 Tagen endgültig gelöscht (mit Anmelde-Konto)');
-select test.pruefe(exists (select 1 from public.kommentare where text = 'T: Kommentar von früher' and person_id is null and gemeinde_id is null),
-  '… sein Kommentar bleibt stehen (ohne Namen)');
+select test.pruefe(exists (select 1 from public.kommentare where text = 'T: Kommentar von früher' and person_id is null and gemeinde_id is null
+  and ehemals = 'mitglied'), '… sein Kommentar bleibt stehen (als „Ehemaliges Mitglied“)');
+-- Gemeinde löschen: ihre Kommentare bleiben als „Ehemaliger Gast“
+insert into public.gemeinden (id, name) values ('e2000000-0000-4000-8000-000000000099', 'T Einmal-Gast');
+insert into public.kommentare (aufgabe_id, person_id, gemeinde_id, text) values
+  ('e4000000-0000-4000-8000-000000000002', null, 'e2000000-0000-4000-8000-000000000099', 'T: Kommentar vom Einmal-Gast');
+delete from public.gemeinden where id = 'e2000000-0000-4000-8000-000000000099';
+select test.pruefe(exists (select 1 from public.kommentare where text = 'T: Kommentar vom Einmal-Gast' and gemeinde_id is null
+  and person_id is null and ehemals = 'gast'), 'Kommentare einer gelöschten Gemeinde bleiben (als „Ehemaliger Gast“)');
 select test.pruefe(exists (select 1 from public.personen where id = 'e1000000-0000-4000-8000-000000000004'), 'Aktive Mitglieder bleiben');
 select test.als('Mia');
 select test.verboten($$select privat.loeschfristen_anwenden()$$, 'Mitglieder können die Löschfrist nicht auslösen');

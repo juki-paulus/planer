@@ -163,7 +163,7 @@ export function AufgabeZeile({
 // Aufgabe im Detail: Zuständig, Deadline, Kommentare
 // ---------------------------------------------------------------------------
 
-type Kommentar = { id: string; personId: string | null; gemeindeId: string | null; text: string; erstelltAm: string }
+type Kommentar = { id: string; personId: string | null; gemeindeId: string | null; ehemals: string | null; text: string; erstelltAm: string }
 
 export function AufgabeSheet({
   aufgabe,
@@ -191,11 +191,11 @@ export function AufgabeSheet({
   const ladeKommentare = async (id: string) => {
     const { data } = await supabase
       .from('kommentare')
-      .select('id, person_id, gemeinde_id, text, erstellt_am')
+      .select('id, person_id, gemeinde_id, ehemals, text, erstellt_am')
       .eq('aufgabe_id', id)
       .order('erstellt_am')
     setKommentare(
-      (data ?? []).map((k) => ({ id: k.id, personId: k.person_id, gemeindeId: k.gemeinde_id, text: k.text, erstelltAm: k.erstellt_am })),
+      (data ?? []).map((k) => ({ id: k.id, personId: k.person_id, gemeindeId: k.gemeinde_id, ehemals: k.ehemals, text: k.text, erstelltAm: k.erstellt_am })),
     )
   }
 
@@ -378,7 +378,13 @@ export function AufgabeSheet({
         {kommentare === null && <div className="empty">Wird geladen …</div>}
         {kommentare?.length === 0 && <div className="empty">Noch keine Kommentare. Fragen hier stellen statt in WhatsApp.</div>}
         {kommentare?.map((k) => {
-          const name = k.personId ? personName(d, k.personId) : k.gemeindeId ? (d.gemeinden.get(k.gemeindeId) ?? 'Gast') : 'Ehemaliges Mitglied'
+          const name = k.personId
+            ? personName(d, k.personId)
+            : k.gemeindeId
+              ? (d.gemeinden.get(k.gemeindeId) ?? 'Gast')
+              : k.ehemals === 'gast'
+                ? 'Ehemaliger Gast'
+                : 'Ehemaliges Mitglied'
           const eigener = k.personId === ich.id
           return (
             <div className="cm" key={k.id}>

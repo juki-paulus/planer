@@ -787,7 +787,7 @@ function GastFehler({ text }: { text: string }) {
   )
 }
 
-type Kommentar = { id: string; personId: string | null; gemeindeId: string | null; text: string; erstelltAm: string }
+type Kommentar = { id: string; personId: string | null; gemeindeId: string | null; ehemals: string | null; text: string; erstelltAm: string }
 
 function KommentarSheet({
   a,
@@ -809,8 +809,8 @@ function KommentarSheet({
 
   const laden = useCallback(async () => {
     if (!a) return
-    const { data } = await supabase.from('kommentare').select('id, person_id, gemeinde_id, text, erstellt_am').eq('aufgabe_id', a.id).order('erstellt_am')
-    setListe((data ?? []).map((k) => ({ id: k.id, personId: k.person_id, gemeindeId: k.gemeinde_id, text: k.text, erstelltAm: k.erstellt_am })))
+    const { data } = await supabase.from('kommentare').select('id, person_id, gemeinde_id, ehemals, text, erstellt_am').eq('aufgabe_id', a.id).order('erstellt_am')
+    setListe((data ?? []).map((k) => ({ id: k.id, personId: k.person_id, gemeindeId: k.gemeinde_id, ehemals: k.ehemals, text: k.text, erstelltAm: k.erstellt_am })))
   }, [a])
   useEffect(() => {
     setText('')
@@ -869,7 +869,9 @@ function KommentarSheet({
                   ? `${gast.name} (ihr)`
                   : k.gemeindeId
                     ? (d.gemeinden.get(k.gemeindeId) ?? 'Gast')
-                    : 'Ehemaliges Mitglied'
+                    : k.ehemals === 'gast'
+                      ? 'Ehemaliger Gast'
+                      : 'Ehemaliges Mitglied'
               return (
                 <div className="cm" key={k.id}>
                   <Avatar id={k.personId ?? k.gemeindeId ?? ''} name={name} />
