@@ -1492,13 +1492,13 @@ select test.erlaubt($$select public.papierkorb_wiederherstellen('datei', (select
 select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Papierkorb-Link'$$) = 1, '… ist wieder da');
 reset role;
 select test.als('Nord');
-select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, link)
-  values ('e3000000-0000-4000-8000-000000000003', 'T: Gast-Datei', 'https://example.org/gast')$$, 'Gemeinde hängt einen Link an');
+select test.erlaubt($$insert into public.dateien (id, veranstaltung_id, titel, link)
+  values ('e6000000-0000-4000-8000-000000000090', 'e3000000-0000-4000-8000-000000000003', 'T: Gast-Datei', 'https://example.org/gast')$$, 'Gemeinde hängt einen Link an');
 select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Gast-Datei'))$$,
   'Gemeinde legt ihre Datei in den Papierkorb');
 reset role;
 select test.als('Mia');
-select test.verboten($$select public.papierkorb_wiederherstellen('datei', (select id from public.dateien where titel = 'T: Gast-Datei'))$$,
+select test.verboten($$select public.papierkorb_wiederherstellen('datei', 'e6000000-0000-4000-8000-000000000090')$$,
   'Von Gemeinden Gelöschtes holt nur die Leitung zurück');
 reset role;
 select test.als('Leitung');
