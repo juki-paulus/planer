@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from './supabase'
+import { abmeldehinweisErledigt, anmeldungGespeichert, dauerhaftSpeichern, selbstAbmelden, supabase } from './supabase'
 
 /** Die angemeldete Person mit Rolle */
 export type Ich = {
@@ -16,6 +16,8 @@ export type Gast = { gemeindeId: string; name: string }
 
 type Zustand = {
   laedt: boolean
+  /** Angemeldet, aber Server gerade nicht erreichbar (z. B. Handy kommt aus dem Schlaf, kein Netz) */
+  keineVerbindung: boolean
   sitzung: Session | null
   ich: Ich | null
   gast: Gast | null
@@ -25,13 +27,15 @@ type Zustand = {
 
 const Kontext = createContext<Zustand | null>(null)
 
-async function ladeIch(authId: string): Promise<Ich | null> {
-  const { data } = await supabase
+/** 'fehler' = konnte nicht laden (z. B. offline) – nicht dasselbe wie „gibt es nicht“ */
+async function ladeIch(authId: string): Promise<Ich | null | 'fehler'> {
+  const { data, error } = await supabase
     .from('personen')
     .select('id, name, ist_leitung, ist_technik, personen_emails(email)')
     .eq('auth_user_id', authId)
     .is('entfernt_am', null)
     .maybeSingle()
+  if (error) return 'fehler'
   if (!data) return null
   const mail = data.personen_emails as unknown as { email: string } | { email: string }[] | null
   return {
@@ -44,23 +48,48 @@ async function ladeIch(authId: string): Promise<Ich | null> {
 }
 
 /** Gast: Die eigene Gemeinde ist nur sichtbar, solange sie nicht gesperrt ist (Rechte-Regeln) */
-async function ladeGast(authId: string): Promise<Gast | null> {
-  const { data } = await supabase.from('gemeinden').select('id, name').eq('auth_user_id', authId).maybeSingle()
+async function ladeGast(authId: string): Promise<Gast | null | 'fehler'> {
+  const { data, error } = await supabase.from('gemeinden').select('id, name').eq('auth_user_id', authId).maybeSingle()
+  if (error) return 'fehler'
   return data ? { gemeindeId: data.id, name: data.name } : null
 }
 
 export function AnmeldungProvider({ children }: { children: ReactNode }) {
   const [laedt, setLaedt] = useState(true)
+  const [keineVerbindung, setKeineVerbindung] = useState(false)
   const [sitzung, setSitzung] = useState<Session | null>(null)
   const [ich, setIch] = useState<Ich | null>(null)
   const [gast, setGast] = useState<Gast | null>(null)
+  const ohneNetz = useRef(false)
+  useEffect(() => {
+    ohneNetz.current = keineVerbindung
+  }, [keineVerbindung])
 
   const uebernehmen = useCallback(async (s: Session | null) => {
-    setSitzung(s)
+    // Keine Sitzung, aber noch eine Anmeldung gespeichert: Sie ließ sich nur gerade nicht
+    // erneuern (kein Netz). Dann NICHT die Anmeldeseite zeigen, sondern „Keine Verbindung“.
+    if (!s && anmeldungGespeichert()) {
+      setKeineVerbindung(true)
+      setLaedt(false)
+      return
+    }
     const person = s ? await ladeIch(s.user.id) : null
+    const g = s && !person ? await ladeGast(s.user.id) : null
+    if (person === 'fehler' || g === 'fehler') {
+      setSitzung(s)
+      setKeineVerbindung(true)
+      setLaedt(false)
+      return
+    }
+    setKeineVerbindung(false)
+    setSitzung(s)
     setIch(person)
-    setGast(s && !person ? await ladeGast(s.user.id) : null)
+    setGast(g)
     setLaedt(false)
+    if (s && (person || g)) {
+      abmeldehinweisErledigt()
+      void dauerhaftSpeichern()
+    }
   }, [])
 
   useEffect(() => {
@@ -69,8 +98,10 @@ export function AnmeldungProvider({ children }: { children: ReactNode }) {
       // Nur bei echtem Wechsel neu laden (nicht bei jeder Token-Verlängerung)
       if (ereignis === 'SIGNED_IN' || ereignis === 'SIGNED_OUT' || ereignis === 'USER_UPDATED') {
         setTimeout(() => void uebernehmen(s), 0)
-      } else {
+      } else if (s) {
         setSitzung(s)
+        // Die Bibliothek hat die Anmeldung von selbst erneuert, sobald das Netz wieder da war
+        if (ereignis === 'TOKEN_REFRESHED' && ohneNetz.current) setTimeout(() => void uebernehmen(s), 0)
       }
     })
     return () => data.subscription.unsubscribe()
@@ -81,12 +112,33 @@ export function AnmeldungProvider({ children }: { children: ReactNode }) {
     await uebernehmen(data.session)
   }, [uebernehmen])
 
-  const abmelden = useCallback(async (scope: 'local' | 'others' | 'global' = 'local') => {
-    await supabase.auth.signOut({ scope })
-    if (scope !== 'others') await uebernehmen(null)
-  }, [uebernehmen])
+  // Ohne Verbindung: von selbst nochmal versuchen (Netz zurück, App wieder im Vordergrund, alle 15 s)
+  useEffect(() => {
+    if (!keineVerbindung) return
+    const versuchen = () => {
+      if (document.visibilityState === 'visible') void neuLaden()
+    }
+    const t = setInterval(versuchen, 15000)
+    window.addEventListener('online', versuchen)
+    document.addEventListener('visibilitychange', versuchen)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('online', versuchen)
+      document.removeEventListener('visibilitychange', versuchen)
+    }
+  }, [keineVerbindung, neuLaden])
 
-  return <Kontext.Provider value={{ laedt, sitzung, ich, gast, neuLaden, abmelden }}>{children}</Kontext.Provider>
+  const abmelden = useCallback(
+    async (scope: 'local' | 'others' | 'global' = 'local') => {
+      await selbstAbmelden(scope)
+      if (scope !== 'others') await uebernehmen(null)
+    },
+    [uebernehmen],
+  )
+
+  return (
+    <Kontext.Provider value={{ laedt, keineVerbindung, sitzung, ich, gast, neuLaden, abmelden }}>{children}</Kontext.Provider>
+  )
 }
 
 export function useAnmeldung(): Zustand {

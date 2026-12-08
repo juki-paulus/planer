@@ -2,7 +2,7 @@
 // Erst ein Tipp auf den Knopf meldet alle Geräte ab (Mail-Programme öffnen Links manchmal von selbst).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { selbstAbmelden, supabase } from '../lib/supabase'
 import { funktionsFehler } from '../lib/anmeldung'
 import { LogoMarke } from '../components/Bausteine'
 
@@ -21,7 +21,7 @@ export function NichtIch() {
       return
     }
     // Auch hier abmelden (die Anmeldung ist auf dem Server schon beendet)
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
+    await selbstAbmelden('local').catch(() => undefined)
     history.replaceState(null, '', location.pathname)
     setStand('fertig')
   }
