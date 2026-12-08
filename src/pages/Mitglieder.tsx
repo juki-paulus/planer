@@ -259,6 +259,7 @@ export function Mitglieder() {
                   <span className="t">{p.name}</span>
                   <div className="meta">
                     <span>entfernt {datumKurz(p.entferntAm)}</span>
+                    <span>wird am {datumKurz(new Date(new Date(p.entferntAm).getTime() + 30 * 864e5).toISOString())} gelöscht</span>
                     {!p.email && <span>keine Mail-Adresse</span>}
                   </div>
                 </div>
@@ -282,8 +283,8 @@ export function Mitglieder() {
                   onClick={async () => {
                     if (
                       !window.confirm(
-                        `${p.name} endgültig löschen?\n\nName, Mail-Adresse, Anmelde-Konto und eigene Kommentare sind dann weg. ` +
-                          'Das lässt sich nicht rückgängig machen. Später einladen geht trotzdem wieder.',
+                        `${p.name} schon jetzt endgültig löschen?\n\nName, Mail-Adresse und Anmelde-Konto sind dann weg. Kommentare bleiben ` +
+                          'als „Ehemaliges Mitglied“ stehen. Das lässt sich nicht rückgängig machen. Später einladen geht trotzdem wieder.',
                       )
                     )
                       return
@@ -300,8 +301,9 @@ export function Mitglieder() {
             ))}
             <p className="meta" style={{ display: 'block', margin: '8px 4px' }}>
               „Wieder aufnehmen“ schickt eine neue Einladungsmail. Aufgaben und Kommentare von früher bleiben erhalten. Für ein neues Handy
-              muss niemand entfernt werden: Dort einfach mit der eigenen Mail-Adresse anmelden. „Endgültig löschen“ ist für alle, die die JuKi
-              ganz verlassen haben.
+              muss niemand entfernt werden: Dort einfach mit der eigenen Mail-Adresse anmelden. 30 Tage nach dem Entfernen löscht die App
+              Name, Mail-Adresse und Anmelde-Konto automatisch; Kommentare bleiben als „Ehemaliges Mitglied“ stehen. Danach geht nur noch
+              eine neue Einladung.
             </p>
           </details>
         )}

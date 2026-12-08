@@ -378,7 +378,7 @@ export function AufgabeSheet({
         {kommentare === null && <div className="empty">Wird geladen …</div>}
         {kommentare?.length === 0 && <div className="empty">Noch keine Kommentare. Fragen hier stellen statt in WhatsApp.</div>}
         {kommentare?.map((k) => {
-          const name = k.personId ? personName(d, k.personId) : (d.gemeinden.get(k.gemeindeId ?? '') ?? 'Gast')
+          const name = k.personId ? personName(d, k.personId) : k.gemeindeId ? (d.gemeinden.get(k.gemeindeId) ?? 'Gast') : 'Ehemaliges Mitglied'
           const eigener = k.personId === ich.id
           return (
             <div className="cm" key={k.id}>

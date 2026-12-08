@@ -551,7 +551,12 @@ function GastVeranstaltung({ gast }: { gast: Gast }) {
               {x.gemeindeId === gast.gemeindeId && (
                 <button
                   className="btn sm ghost"
-                  onClick={() => void ausfuehren(supabase.from('dateien').delete().eq('id', x.id), 'Link entfernt.')}
+                  onClick={() =>
+                    void ausfuehren(
+                      supabase.rpc('datei_in_papierkorb', { p_datei: x.id }),
+                      'Link entfernt. War das ein Versehen? Die JuKi-Leitung kann ihn 30 Tage lang zurückholen.',
+                    )
+                  }
                 >
                   Entfernen
                 </button>
@@ -837,7 +842,13 @@ function KommentarSheet({
           <h3>Kommentare</h3>
           <div className="card">
             {liste.map((k) => {
-              const name = k.personId ? personName(d, k.personId) : k.gemeindeId === gast.gemeindeId ? `${gast.name} (ihr)` : (d.gemeinden.get(k.gemeindeId ?? '') ?? 'Gast')
+              const name = k.personId
+                ? personName(d, k.personId)
+                : k.gemeindeId === gast.gemeindeId
+                  ? `${gast.name} (ihr)`
+                  : k.gemeindeId
+                    ? (d.gemeinden.get(k.gemeindeId) ?? 'Gast')
+                    : 'Ehemaliges Mitglied'
               return (
                 <div className="cm" key={k.id}>
                   <Avatar id={k.personId ?? k.gemeindeId ?? ''} name={name} />
