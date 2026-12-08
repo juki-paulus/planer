@@ -1408,7 +1408,7 @@ reset role;
 \echo '— Papierkorb und Aufräumen nach 30 Tagen'
 insert into public.veranstaltungen (id, titel, datum, art, sichtbarkeit, leitung_id, erstellt_von) values
   ('e3000000-0000-4000-8000-000000000090', 'T: Papierkorb', current_date + 32, 'juki', 'alle',
-   'e1000000-0000-4000-8000-000000000005', 'e1000000-0000-4000-8000-000000000005');
+   'e1000000-0000-4000-8000-000000000004', 'e1000000-0000-4000-8000-000000000004');
 insert into public.veranstaltung_gemeinden (veranstaltung_id, gemeinde_id) values
   ('e3000000-0000-4000-8000-000000000090', 'e2000000-0000-4000-8000-000000000001');
 insert into public.aufgaben (veranstaltung_id, titel, gemeinde_id, faellig_am) values
@@ -1417,11 +1417,11 @@ insert into public.teile (id, name, kategorie, anzahl) values ('e5000000-0000-40
 insert into public.reservierungen (veranstaltung_id, teil_id, anzahl) values
   ('e3000000-0000-4000-8000-000000000090', 'e5000000-0000-4000-8000-000000000090', 2);
 
-select test.als('Mia');
+select test.als('Tim');
 select test.verboten($$select public.veranstaltung_in_papierkorb('e3000000-0000-4000-8000-000000000090')$$,
-  'Mitglied ohne Leitung legt keine Veranstaltung in den Papierkorb');
+  'Wer nicht verwaltet, legt keine Veranstaltung in den Papierkorb');
 reset role;
-select test.als('Emma');
+select test.als('Mia');
 select test.verboten($$delete from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$,
   'Direktes Löschen einer Veranstaltung geht nicht mehr');
 select test.verboten($$update public.veranstaltungen set geloescht_am = now() where id = 'e3000000-0000-4000-8000-000000000090'$$,
@@ -1434,7 +1434,7 @@ select test.pruefe(test.anzahl($$select * from public.papierkorb() where id = 'e
   and inhalt like '%1 Aufgabe%' and endgueltig_am = current_date + 30$$) = 1,
   '… aber im eigenen Papierkorb (mit Inhalt und Löschdatum)');
 reset role;
-select test.als('Mia');
+select test.als('Tim');
 select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$) = 0
   and test.anzahl($$select * from public.aufgaben where veranstaltung_id = 'e3000000-0000-4000-8000-000000000090'$$) = 0,
   'Andere sehen weder Veranstaltung noch Aufgaben');
@@ -1447,22 +1447,22 @@ select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id =
   'Eingeladene Gemeinde sieht sie auch nicht mehr');
 reset role;
 select test.als('Leitung');
-select test.pruefe(test.anzahl($$select * from public.papierkorb() where id = 'e3000000-0000-4000-8000-000000000090' and geloescht_von = 'T Emma'$$) = 1,
+select test.pruefe(test.anzahl($$select * from public.papierkorb() where id = 'e3000000-0000-4000-8000-000000000090' and geloescht_von = 'T Mia'$$) = 1,
   'Leitung sieht den ganzen Papierkorb');
 reset role;
 -- Geräte sind wieder frei: der Beamer lässt sich am selben Tag woanders verplanen
 select test.erlaubt($$insert into public.reservierungen (veranstaltung_id, teil_id, anzahl)
   values ('e3000000-0000-4000-8000-000000000007', 'e5000000-0000-4000-8000-000000000090', 2)$$,
   'Geräte einer Veranstaltung im Papierkorb gelten als frei');
-select test.als('Emma');
+select test.als('Mia');
 select test.pruefe((select public.papierkorb_wiederherstellen('veranstaltung', 'e3000000-0000-4000-8000-000000000090') ->> 'geraete_knapp') = 'T: Beamer',
   'Wiederherstellen klappt und warnt, dass der Beamer inzwischen verplant ist');
 reset role;
-select test.als('Mia');
+select test.als('Tim');
 select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$) = 1,
   '… danach sehen alle sie wieder');
 reset role;
-select test.als('Emma');
+select test.als('Mia');
 select test.erlaubt($$select public.veranstaltung_in_papierkorb('e3000000-0000-4000-8000-000000000090')$$, 'Nochmal in den Papierkorb');
 select test.verboten($$select public.papierkorb_endgueltig_loeschen('veranstaltung', 'e3000000-0000-4000-8000-000000000090', 'Falscher Name')$$,
   'Endgültig löschen nur mit dem richtigen Namen');
