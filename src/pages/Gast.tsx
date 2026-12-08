@@ -7,6 +7,7 @@ import { Avatar, LogoMarke, Sheet, useMeldung } from '../components/Bausteine'
 import { Icon } from '../components/Icon'
 import { UpdateHinweis } from '../components/UpdateHinweis'
 import { linkPruefen } from '../components/Dateien'
+import { HochladenSheet, dateiKuerzel, useDateiAdressen } from '../components/DateiHochladen'
 import { GastTermineKarte } from '../components/Termine'
 import { Stufen } from '../components/Technik'
 import { KalenderKnopf, veranstaltungEintrag } from '../components/Kalender'
@@ -428,9 +429,11 @@ function GastVeranstaltung({ gast }: { gast: Gast }) {
   const [meldung, zeigeMeldung] = useMeldung()
   const [offeneAufgabe, setOffeneAufgabe] = useState<Aufgabe | null>(null)
   const [linkNeu, setLinkNeu] = useState(false)
+  const [hochladen, setHochladen] = useState(false)
 
   const v = d?.veranstaltungen.find((x) => x.id === id)
   const eingeladen = !!d && !!v && d.gaeste.some((g) => g.veranstaltungId === v.id && g.gemeindeId === gast.gemeindeId)
+  const adresse = useDateiAdressen(d && v ? d.dateien.filter((x) => x.veranstaltungId === v.id || (v.konzeptId && x.konzeptId === v.konzeptId)) : [])
 
   const ausfuehren = async (aenderung: PromiseLike<{ error: { code?: string; message?: string } | null }>, ok: string) => {
     const { error } = await aenderung
@@ -539,7 +542,10 @@ function GastVeranstaltung({ gast }: { gast: Gast }) {
         <div className="card">
           {dateien.map((x) => (
             <div className="row wrap" key={x.id}>
-              <a className="grow" href={x.link ?? '#'} target="_blank" rel="noopener noreferrer">
+              <span className="ext" aria-hidden="true">
+                {dateiKuerzel(x)}
+              </span>
+              <a className="grow" href={adresse(x) ?? '#'} target="_blank" rel="noopener noreferrer">
                 <span className="t">{x.titel}</span>
                 <span className="meta">
                   <span>
@@ -554,7 +560,7 @@ function GastVeranstaltung({ gast }: { gast: Gast }) {
                   onClick={() =>
                     void ausfuehren(
                       supabase.rpc('datei_in_papierkorb', { p_datei: x.id }),
-                      'Link entfernt. War das ein Versehen? Die JuKi-Leitung kann ihn 30 Tage lang zurückholen.',
+                      'Entfernt. War das ein Versehen? Die JuKi-Leitung kann es 30 Tage lang zurückholen.',
                     )
                   }
                 >
@@ -566,9 +572,14 @@ function GastVeranstaltung({ gast }: { gast: Gast }) {
           {!dateien.length && <div className="empty">Noch keine Dateien.</div>}
         </div>
         {!vorbei && (
-          <button className="btn ghost wide" onClick={() => setLinkNeu(true)}>
-            + Link zu einer Datei
-          </button>
+          <div className="act2">
+            <button className="btn" onClick={() => setHochladen(true)}>
+              + Datei hochladen
+            </button>
+            <button className="btn ghost" onClick={() => setLinkNeu(true)}>
+              + Link
+            </button>
+          </div>
         )}
 
         <h3>Wer macht's</h3>
@@ -621,6 +632,16 @@ function GastVeranstaltung({ gast }: { gast: Gast }) {
       </main>
 
       <KommentarSheet a={offeneAufgabe} d={d} gast={gast} schliessen={() => setOffeneAufgabe(null)} geaendert={laden} />
+      <HochladenSheet
+        offen={hochladen}
+        veranstaltungId={v.id}
+        schliessen={() => setHochladen(false)}
+        fertig={async (text) => {
+          setHochladen(false)
+          zeigeMeldung(text)
+          await laden()
+        }}
+      />
       <LinkSheet
         offen={linkNeu}
         v={v}

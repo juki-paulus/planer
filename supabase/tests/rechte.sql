@@ -1525,6 +1525,83 @@ select test.als('Mia');
 select test.verboten($$select privat.loeschfristen_anwenden()$$, 'Mitglieder können die Löschfrist nicht auslösen');
 reset role;
 
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Dateien hochladen'
+select exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'objects') as speicher \gset
+\if :speicher
+select test.als('Mia');
+select test.erlaubt($$insert into storage.objects (bucket_id, name, owner)
+  values ('dateien', 'veranstaltungen/e3000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf', 'e0000000-0000-4000-8000-000000000004')$$,
+  'Mitglied lädt eine PDF zu einer Veranstaltung hoch, die es sieht');
+select test.verboten($$insert into storage.objects (bucket_id, name, owner)
+  values ('dateien', 'veranstaltungen/e3000000-0000-4000-8000-000000000003/a1000000-0000-4000-8000-000000000002.pdf', 'e0000000-0000-4000-8000-000000000004')$$,
+  'Hochladen nur zu Veranstaltungen, die man sieht');
+select test.verboten($$insert into storage.objects (bucket_id, name, owner)
+  values ('dateien', 'veranstaltungen/e3000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000003.html', 'e0000000-0000-4000-8000-000000000004')$$,
+  'Keine Webseiten oder Programme hochladen');
+select test.verboten($$insert into storage.objects (bucket_id, name, owner)
+  values ('dateien', 'woanders/a1000000-0000-4000-8000-000000000004.pdf', 'e0000000-0000-4000-8000-000000000004')$$,
+  'Nur in die vorgesehenen Ordner');
+select test.pruefe(test.anzahl($$select * from storage.objects where bucket_id = 'dateien'$$) = 0,
+  'Ohne Eintrag sieht man die hochgeladene Datei noch nicht');
+select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, speicher_pfad)
+  values ('e3000000-0000-4000-8000-000000000001', 'T: Hochgeladen.pdf', 'veranstaltungen/e3000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001.pdf')$$,
+  'Mitglied trägt die hochgeladene Datei ein');
+select test.pruefe(test.anzahl($$select * from storage.objects where bucket_id = 'dateien'$$) = 1, '… und kann sie öffnen');
+reset role;
+-- Eine Datei bei der Veranstaltung „Nur Eingeladene“ (Mia gehört nicht dazu), ohne Anmeldung eingetragen
+select set_config('request.jwt.claims', '{}', true);
+insert into storage.objects (bucket_id, name, owner)
+  values ('dateien', 'veranstaltungen/e3000000-0000-4000-8000-000000000003/a1000000-0000-4000-8000-000000000005.pdf', 'e0000000-0000-4000-8000-000000000001');
+insert into public.dateien (veranstaltung_id, titel, speicher_pfad)
+  values ('e3000000-0000-4000-8000-000000000003', 'T: Geheim.pdf', 'veranstaltungen/e3000000-0000-4000-8000-000000000003/a1000000-0000-4000-8000-000000000005.pdf');
+select test.als('Mia');
+select test.verboten($$insert into public.dateien (veranstaltung_id, titel, speicher_pfad)
+  values ('e3000000-0000-4000-8000-000000000001', 'T: Klau', 'veranstaltungen/e3000000-0000-4000-8000-000000000003/a1000000-0000-4000-8000-000000000005.pdf')$$,
+  'Über einen eigenen Eintrag kommt man nicht an fremde Dateien');
+select test.pruefe(test.anzahl($$select * from storage.objects where name like '%a1000000-0000-4000-8000-000000000005.pdf'$$) = 0,
+  'Dateien fremder Veranstaltungen bleiben unsichtbar');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl($$select * from storage.objects where name like '%a1000000-0000-4000-8000-000000000001.pdf'$$) = 1,
+  'Andere, die die Veranstaltung sehen, öffnen die Datei');
+reset role;
+select test.als('Nord');
+select test.pruefe(test.anzahl($$select * from storage.objects where name like '%a1000000-0000-4000-8000-000000000001.pdf'$$) = 0,
+  'Nicht eingeladene Gemeinde sieht sie nicht');
+select test.erlaubt($$insert into storage.objects (bucket_id, name, owner)
+  values ('dateien', 'veranstaltungen/e3000000-0000-4000-8000-000000000003/a1000000-0000-4000-8000-000000000006.jpg', 'e0000000-0000-4000-8000-000000000008')$$,
+  'Eingeladene Gemeinde lädt ein Foto hoch');
+select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, speicher_pfad)
+  values ('e3000000-0000-4000-8000-000000000003', 'T: Gast-Foto', 'veranstaltungen/e3000000-0000-4000-8000-000000000003/a1000000-0000-4000-8000-000000000006.jpg')$$,
+  '… und trägt es ein');
+reset role;
+select test.als('Mia');
+select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Hochgeladen.pdf'))$$,
+  'Hochgeladene Datei in den Papierkorb');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl($$select * from storage.objects where name like '%a1000000-0000-4000-8000-000000000001.pdf'$$) = 0,
+  'Im Papierkorb lässt sie sich nicht mehr öffnen');
+reset role;
+-- Morgen-Lauf: Dateien ohne Eintrag (älter als 1 Tag) werden aufgeräumt
+insert into storage.objects (bucket_id, name, owner, created_at)
+  values ('dateien', 'veranstaltungen/e3000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000007.pdf', 'e0000000-0000-4000-8000-000000000004', now() - interval '2 days');
+select test.als('server');
+select test.pruefe(test.anzahl($$select * from public.verwaiste_dateien() x where x like '%a1000000-0000-4000-8000-000000000007.pdf'$$) = 1
+  and test.anzahl($$select * from public.verwaiste_dateien() x where x like '%a1000000-0000-4000-8000-000000000001.pdf'$$) = 0,
+  'Server findet Dateien ohne Eintrag (Papierkorb zählt noch als Eintrag)');
+reset role;
+select test.als('Mia');
+select test.verboten($$select * from public.verwaiste_dateien()$$, 'Mitglieder rufen das Aufräumen nicht auf');
+select test.pruefe((select public.speicher_belegt()) is null, 'Speicherstand sieht nur die Leitung');
+reset role;
+select test.als('Leitung');
+select test.pruefe((select public.speicher_belegt()) is not null, 'Leitung sieht den Speicherstand');
+reset role;
+\endif
+
 \echo
 do $$
 declare n int; f text;

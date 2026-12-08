@@ -1,18 +1,11 @@
 // Etappe 4b: Dateien als Link (OneDrive/SharePoint), an der Veranstaltung oder am Konzept
+// Seit 08.12.2026 auch hochgeladen (DateiHochladen.tsx)
 import { useEffect, useState, type FormEvent } from 'react'
 import { Sheet } from './Bausteine'
+import { SpeicherStand, dateiKuerzel, useDateiAdressen } from './DateiHochladen'
 import { personName } from './Veranstaltung'
 import { supabase } from '../lib/supabase'
 import { darfVerwalten, datumKurz, fehlerText, type Daten, type Datei, type IchKurz, type Veranstaltung } from '../lib/daten'
-
-/** Kurzes Kürzel für das Kästchen links: Dateiendung aus dem Link oder der Dienst */
-function kuerzel(d: Datei): string {
-  const quelle = `${d.titel} ${d.link ?? ''}`.toLowerCase()
-  const endung = quelle.match(/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|mp3|mp4)\b/)
-  if (endung) return endung[1].replace('jpeg', 'jpg').slice(0, 4).toUpperCase()
-  if (/sharepoint|onedrive|1drv\.ms/.test(quelle)) return 'M365'
-  return 'LINK'
-}
 
 /** Link prüfen und vervollständigen: „onedrive.live.com/…“ → „https://onedrive.live.com/…“ */
 export function linkPruefen(eingabe: string): { ok: true; link: string } | { ok: false; fehler: string } {
@@ -34,23 +27,26 @@ export function DateienReiter({
   d,
   ich,
   hinzufuegen,
+  hochladen,
   geaendert,
 }: {
   v: Veranstaltung
   d: Daten
   ich: IchKurz
   hinzufuegen: () => void
+  hochladen: () => void
   geaendert: (text: string) => Promise<void>
 }) {
   const [loeschen, setLoeschen] = useState<string | null>(null)
   const eigene = d.dateien.filter((x) => x.veranstaltungId === v.id)
   const vomKonzept = v.konzeptId ? d.dateien.filter((x) => x.konzeptId === v.konzeptId) : []
   const verwalten = darfVerwalten(v, ich)
+  const adresse = useDateiAdressen([...eigene, ...vomKonzept])
 
   const weg = async (x: Datei) => {
     const { error } = await supabase.rpc('datei_in_papierkorb', { p_datei: x.id })
     setLoeschen(null)
-    await geaendert(error ? fehlerText(error) : `„${x.titel}“ liegt im Papierkorb. Du kannst den Link 30 Tage lang wiederherstellen.`)
+    await geaendert(error ? fehlerText(error) : `„${x.titel}“ liegt im Papierkorb. Du kannst ${x.speicherPfad ? 'die Datei' : 'den Link'} 30 Tage lang wiederherstellen.`)
   }
 
   const zeile = (x: Datei) => {
@@ -58,9 +54,9 @@ export function DateienReiter({
     return (
       <div className="row wrap" key={x.id}>
         <span className="ext" aria-hidden="true">
-          {kuerzel(x)}
+          {dateiKuerzel(x)}
         </span>
-        <a className="tbtn" href={x.link ?? '#'} target="_blank" rel="noopener noreferrer">
+        <a className="tbtn" href={adresse(x) ?? '#'} target="_blank" rel="noopener noreferrer">
           <span className="t" style={{ overflowWrap: 'anywhere' }}>
             {x.titel}
           </span>
@@ -75,7 +71,8 @@ export function DateienReiter({
         )}
         {loeschen === x.id && (
           <div className="bestaetigen">
-            „{x.titel}“ in den Papierkorb legen? Du kannst den Link 30 Tage lang wiederherstellen. Die Datei selbst bleibt, wo sie ist.
+            „{x.titel}“ in den Papierkorb legen? Du kannst {x.speicherPfad ? 'die Datei' : 'den Link'} 30 Tage lang wiederherstellen.
+            {!x.speicherPfad && ' Die Datei selbst bleibt, wo sie ist.'}
             <div className="act2" style={{ marginTop: 8 }}>
               <button className="btn no sm" onClick={() => void weg(x)}>
                 In den Papierkorb
@@ -92,9 +89,14 @@ export function DateienReiter({
 
   return (
     <>
-      <button className="btn ghost wide" style={{ margin: 0 }} onClick={hinzufuegen}>
-        + Link zu einer Datei
-      </button>
+      <div className="act2" style={{ margin: 0 }}>
+        <button className="btn" onClick={hochladen}>
+          + Datei hochladen
+        </button>
+        <button className="btn ghost" onClick={hinzufuegen}>
+          + Link
+        </button>
+      </div>
       <h3>Diese Veranstaltung</h3>
       <div className="card">{eigene.length ? eigene.map(zeile) : <div className="empty">Noch keine Dateien</div>}</div>
       {v.konzeptId && (
@@ -104,8 +106,10 @@ export function DateienReiter({
         </>
       )}
       <p className="meta hinweis-text">
-        Die Dateien selbst liegen in OneDrive oder SharePoint, hier steht nur der Link. Tipp auf eine Datei öffnet sie.
+        Tipp auf eine Datei öffnet sie. Hochgeladene Dateien liegen geschützt in der App; bei Links liegt die Datei in OneDrive oder
+        SharePoint.
       </p>
+      {ich.istLeitung && <SpeicherStand />}
     </>
   )
 }
