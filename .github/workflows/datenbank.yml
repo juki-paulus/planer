@@ -1,13 +1,13 @@
 # Spielt neue Datenbank-Änderungen (supabase/migrations) nach dem Merge auf main
-# automatisch in das Supabase-Projekt juki-test ein, zusammen mit den erfundenen Testdaten (supabase/seed.sql).
+# automatisch in das Supabase-Projekt „planer“ (die echte App) ein – ohne Testdaten.
 # Bei jedem Pull Request laufen vorher die automatischen Tests der Rechte-Regeln (supabase/tests/)
 # und ein Ende-zu-Ende-Test von Login und Leute-Verwaltung (scripts/e2e-anmeldung.mjs).
 # Nach dem Merge werden außerdem die Server-Funktionen (supabase/functions) veröffentlicht und
 # Anmelde-Einstellungen + deutsche Mail-Vorlagen eingetragen (scripts/auth-einstellungen.mjs).
 #
 # Einmalig nötig (Settings → Secrets and variables → Actions):
-#   SUPABASE_ACCESS_TOKEN      – Zugangsschlüssel aus Supabase, nur für juki-test
-#   SUPABASE_DB_PASSWORD_TEST  – Datenbank-Passwort von juki-test
+#   SUPABASE_ACCESS_TOKEN      – Zugangsschlüssel aus Supabase, nur für das Projekt „planer“ (echte App)
+#   SUPABASE_DB_PASSWORD_LIVE  – Datenbank-Passwort des Projekts „planer“ (echte App)
 name: Datenbank
 
 on:
@@ -32,7 +32,7 @@ permissions:
 
 # Nie zwei Einspielungen gleichzeitig
 concurrency:
-  group: datenbank-test
+  group: datenbank-live
   cancel-in-progress: false
 
 jobs:
@@ -111,21 +111,21 @@ jobs:
           docker inspect supabase_auth_juki-planer --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E 'MAILER_(SUBJECTS|TEMPLATES|OTP)|SITE_URL' | cut -c1-200 || true
 
   einspielen:
-    name: In juki-test einspielen
+    name: In die echte App einspielen (planer)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_TEST }}
-      PROJEKT: etftjzthbpuobyfceuuv # juki-test (nicht geheim, steht auch in .env)
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_LIVE }}
+      PROJEKT: etftjzthbpuobyfceuuv # Projekt „planer“ = echte App (nicht geheim, steht auch in .env)
     steps:
       - uses: actions/checkout@v4
 
       - name: Geheime Werte vorhanden?
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
-            echo "::error::SUPABASE_ACCESS_TOKEN oder SUPABASE_DB_PASSWORD_TEST fehlt in den GitHub-Secrets."
+            echo "::error::SUPABASE_ACCESS_TOKEN oder SUPABASE_DB_PASSWORD_LIVE fehlt in den GitHub-Secrets."
             exit 1
           fi
 
@@ -133,10 +133,10 @@ jobs:
         with:
           version: 3.4.0
 
-      - name: Mit juki-test verbinden
+      - name: Mit der echten App verbinden (planer)
         run: supabase link --project-ref "$PROJEKT" --password "$SUPABASE_DB_PASSWORD"
 
-      # Seit „Startklar machen“ (05.12.2026) ist juki-test die echte Umgebung: KEINE Testdaten (--include-seed) mehr!
+      # Seit „Startklar machen“ (05.12.2026) ist das Projekt „planer“ (früher „juki-test“ genannt) die echte Umgebung: KEINE Testdaten (--include-seed) mehr!
       # seed.sql wird nur noch in den Prüfläufen (Probelauf, Rechte-Tests, Ende-zu-Ende) in Wegwerf-Datenbanken geladen.
       - name: Diese Änderungen werden eingespielt
         run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run
