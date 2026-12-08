@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   test:
-    name: Erinnerungen juki-test
+    name: Erinnerungen (echte App)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -50,6 +50,6 @@ jobs:
       - name: Täglichen Lauf starten
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJEKT: etftjzthbpuobyfceuuv # juki-test (nicht geheim)
+          PROJEKT: etftjzthbpuobyfceuuv # Projekt „planer“ = echte App (nicht geheim)
           DURCHGANG: ${{ github.event.schedule == '37 15 * * *' && 'nachmittags' || inputs.durchgang || 'morgens' }}
         run: node scripts/erinnerungen-ausloesen.mjs
