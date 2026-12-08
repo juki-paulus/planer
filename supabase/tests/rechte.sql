@@ -1522,8 +1522,8 @@ select test.pruefe(exists (select 1 from public.kommentare where text = 'T: Komm
   and ehemals = 'mitglied'), '… sein Kommentar bleibt stehen (als „Ehemaliges Mitglied“)');
 -- Gemeinde löschen: ihre Kommentare bleiben als „Ehemaliger Gast“
 insert into public.gemeinden (id, name) values ('e2000000-0000-4000-8000-000000000099', 'T Einmal-Gast');
-insert into public.kommentare (aufgabe_id, gemeinde_id, text) values
-  ('e4000000-0000-4000-8000-000000000002', 'e2000000-0000-4000-8000-000000000099', 'T: Kommentar vom Einmal-Gast');
+insert into public.kommentare (aufgabe_id, person_id, gemeinde_id, text) values
+  ('e4000000-0000-4000-8000-000000000002', null, 'e2000000-0000-4000-8000-000000000099', 'T: Kommentar vom Einmal-Gast');
 delete from public.gemeinden where id = 'e2000000-0000-4000-8000-000000000099';
 select test.pruefe(exists (select 1 from public.kommentare where text = 'T: Kommentar vom Einmal-Gast' and gemeinde_id is null
   and person_id is null and ehemals = 'gast'), 'Kommentare einer gelöschten Gemeinde bleiben (als „Ehemaliger Gast“)');
