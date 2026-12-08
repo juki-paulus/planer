@@ -1474,22 +1474,22 @@ select test.pruefe(not exists (select 1 from public.veranstaltungen where id = '
 -- Dateien
 select test.als('Mia');
 select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, link)
-  values ('e3000000-0000-4000-8000-000000000001', 'T: Ablauf', 'https://example.org/ablauf')$$, 'Mitglied hängt einen Link an');
+  values ('e3000000-0000-4000-8000-000000000001', 'T: Papierkorb-Link', 'https://example.org/ablauf')$$, 'Mitglied hängt einen Link an');
 reset role;
 select test.als('Tim');
-select test.verboten($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Ablauf'))$$,
+select test.verboten($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Papierkorb-Link'))$$,
   'Fremde Dateien legt nur in den Papierkorb, wer sie hinzugefügt hat, verwaltet oder leitet');
 reset role;
 select test.als('Mia');
-select test.verboten($$delete from public.dateien where titel = 'T: Ablauf'$$, 'Direktes Löschen einer Datei geht nicht mehr');
-select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Ablauf'))$$,
+select test.verboten($$delete from public.dateien where titel = 'T: Papierkorb-Link'$$, 'Direktes Löschen einer Datei geht nicht mehr');
+select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Papierkorb-Link'))$$,
   'Eigene Datei in den Papierkorb');
-select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Ablauf'$$) = 0
-  and test.anzahl($$select * from public.papierkorb() where art = 'datei' and titel = 'T: Ablauf' and gehoert_zu = 'T: Für alle'$$) = 1,
+select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Papierkorb-Link'$$) = 0
+  and test.anzahl($$select * from public.papierkorb() where art = 'datei' and titel = 'T: Papierkorb-Link' and gehoert_zu = 'T: Für alle'$$) = 1,
   '… weg aus der Liste, im eigenen Papierkorb');
-select test.erlaubt($$select public.papierkorb_wiederherstellen('datei', (select id from public.papierkorb() where titel = 'T: Ablauf'))$$,
+select test.erlaubt($$select public.papierkorb_wiederherstellen('datei', (select id from public.papierkorb() where titel = 'T: Papierkorb-Link'))$$,
   'Datei wiederherstellen');
-select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Ablauf'$$) = 1, '… ist wieder da');
+select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Papierkorb-Link'$$) = 1, '… ist wieder da');
 reset role;
 select test.als('Nord');
 select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, link)
@@ -1510,7 +1510,7 @@ update public.personen set entfernt_am = now() - interval '31 days' where id = '
 -- (läuft wie der nächtliche Zeitplan ohne Anmeldung)
 select test.pruefe((privat.loeschfristen_anwenden() ->> 'ehemalige_mitglieder')::int >= 1, 'Löschfrist läuft');
 select test.pruefe(not exists (select 1 from public.dateien where titel = 'T: Gast-Datei'), 'Datei nach 30 Tagen im Papierkorb endgültig weg');
-select test.pruefe(exists (select 1 from public.dateien where titel = 'T: Ablauf'), 'Andere Dateien bleiben');
+select test.pruefe(exists (select 1 from public.dateien where titel = 'T: Papierkorb-Link'), 'Andere Dateien bleiben');
 select test.pruefe(not exists (select 1 from public.personen where id = 'e1000000-0000-4000-8000-000000000007')
   and not exists (select 1 from auth.users where id = 'e0000000-0000-4000-8000-000000000007'),
   'Entferntes Mitglied nach 30 Tagen endgültig gelöscht (mit Anmelde-Konto)');
