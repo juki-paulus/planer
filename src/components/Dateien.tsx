@@ -48,9 +48,9 @@ export function DateienReiter({
   const verwalten = darfVerwalten(v, ich)
 
   const weg = async (x: Datei) => {
-    const { error } = await supabase.from('dateien').delete().eq('id', x.id)
+    const { error } = await supabase.rpc('datei_in_papierkorb', { p_datei: x.id })
     setLoeschen(null)
-    await geaendert(error ? fehlerText(error) : 'Link entfernt. Die Datei selbst bleibt in OneDrive/SharePoint.')
+    await geaendert(error ? fehlerText(error) : `„${x.titel}“ liegt im Papierkorb. Du kannst den Link 30 Tage lang wiederherstellen.`)
   }
 
   const zeile = (x: Datei) => {
@@ -75,10 +75,10 @@ export function DateienReiter({
         )}
         {loeschen === x.id && (
           <div className="bestaetigen">
-            Link „{x.titel}“ entfernen? Die Datei selbst bleibt, wo sie ist.
+            „{x.titel}“ in den Papierkorb legen? Du kannst den Link 30 Tage lang wiederherstellen. Die Datei selbst bleibt, wo sie ist.
             <div className="act2" style={{ marginTop: 8 }}>
               <button className="btn no sm" onClick={() => void weg(x)}>
-                Ja, entfernen
+                In den Papierkorb
               </button>
               <button className="btn ghost sm" onClick={() => setLoeschen(null)}>
                 Abbrechen

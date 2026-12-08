@@ -390,6 +390,7 @@ async function inventurMelden(admin: SupabaseClient, ichId: string, inventurId: 
     .select('teil_id, veranstaltung_id, anzahl, veranstaltungen!inner(titel, datum)')
     .in('teil_id', fehlend.map((x) => x.teilId))
     .gte('veranstaltungen.datum', heuteBerlin())
+    .is('veranstaltungen.geloescht_am', null)
   const vIds = [...new Set((res ?? []).map((r) => r.veranstaltung_id as string))]
   const [{ data: ta }, { data: vo }, { data: lt }] = await Promise.all([
     vIds.length ? admin.from('technik_anfragen').select('veranstaltung_id, status, zustaendig_id').in('veranstaltung_id', vIds) : Promise.resolve({ data: [] }),
@@ -454,7 +455,8 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
     const morgen = plusTage(heute, 1)
     const { data: bald, error } = await admin
       .from('aufgaben')
-      .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen(titel)')
+      .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen!inner(titel)')
+      .is('veranstaltungen.geloescht_am', null) // Papierkorb: keine Erinnerungen
       .is('erledigt_am', null)
       .not('person_id', 'is', null)
       .in('faellig_am', [heute, morgen])
@@ -480,7 +482,8 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
   // 1. Eigene Aufgaben: 3 Tage vorher und am Fälligkeitstag
   const { data: aufgaben, error } = await admin
     .from('aufgaben')
-    .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen(titel, datum, leitung_id)')
+    .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen!inner(titel, datum, leitung_id)')
+    .is('veranstaltungen.geloescht_am', null) // Papierkorb: keine Erinnerungen
     .is('erledigt_am', null)
     .not('person_id', 'is', null)
     .lte('faellig_am', in3)
@@ -523,6 +526,7 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
   const { data: bald } = await admin
     .from('veranstaltungen')
     .select('id, titel, datum, technik_anfragen(status), technik_vor_ort(person_id)')
+    .is('geloescht_am', null)
     .gte('datum', heute)
     .lte('datum', plusTage(heute, 7))
   const technik = [...aktiv.values()].filter((p) => p.ist_technik).map((p) => p.id)
@@ -578,7 +582,8 @@ async function terminErinnerungen(
 ) {
   const { data: termine, error } = await admin
     .from('termine')
-    .select('id, titel, uhrzeit, ort, veranstaltung_id, veranstaltungen(titel), termin_teilnahmen(person_id)')
+    .select('id, titel, uhrzeit, ort, veranstaltung_id, veranstaltungen!inner(titel), termin_teilnahmen(person_id)')
+    .is('veranstaltungen.geloescht_am', null)
     .eq('datum', datum)
   if (error) throw error
   for (const t of termine ?? []) {
@@ -735,7 +740,8 @@ Deno.serve(async (req) => {
       // Echte nächste eigene Aufgabe zeigen, sonst ein Beispiel
       const { data: naechste } = await admin
         .from('aufgaben')
-        .select('titel, faellig_am, veranstaltung_id, veranstaltungen(titel)')
+        .select('titel, faellig_am, veranstaltung_id, veranstaltungen!inner(titel)')
+        .is('veranstaltungen.geloescht_am', null)
         .eq('person_id', ich.id)
         .is('erledigt_am', null)
         .order('faellig_am')

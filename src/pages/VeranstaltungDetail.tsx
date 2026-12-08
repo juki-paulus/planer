@@ -582,12 +582,23 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
     await fertig(verschoben && mit && mitgewandert ? `Gespeichert. Die ${mitgewandert} sind mitgewandert.` : 'Gespeichert.')
   }
 
+  // Was hängt dran? (für die Nachfrage vor dem Papierkorb)
+  const dran = [
+    anzahlText(d.aufgaben.filter((a) => a.veranstaltungId === v.id).length, 'Aufgabe', 'Aufgaben'),
+    anzahlText(d.dateien.filter((x) => x.veranstaltungId === v.id).length, 'Datei', 'Dateien'),
+    anzahlText(d.termine.filter((t) => t.veranstaltungId === v.id).length, 'Termin', 'Termine'),
+    d.technik.has(v.id) ? 'die Technik-Anfrage' : '',
+  ].filter(Boolean)
+
   const weg = async () => {
     setLaeuft(true)
-    const { error } = await supabase.from('veranstaltungen').delete().eq('id', v.id)
+    const { error } = await supabase.rpc('veranstaltung_in_papierkorb', { p_veranstaltung: v.id })
     setLaeuft(false)
     if (error) return setFehler(fehlerText(error))
-    navigate('/veranstaltungen', { replace: true })
+    navigate('/veranstaltungen', {
+      replace: true,
+      state: { meldung: `„${v.titel}“ liegt im Papierkorb. Du kannst sie 30 Tage lang wiederherstellen.` },
+    })
   }
 
   return (
@@ -638,11 +649,14 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
         </button>
         {loeschen ? (
           <div className="bestaetigen">
-            „{v.titel}“ wirklich löschen? Alle Aufgaben, Kommentare und der Zeitplan sind dann weg. Das lässt sich nicht rückgängig
-            machen.
+            <b>„{v.titel}“ in den Papierkorb legen?</b>
+            {dran.length > 0 && <> Mit dabei: {aufzaehlen(dran)}.</>} Sie verschwindet dann für alle, auch für eingeladene Gemeinden.
+            Es gibt keine Erinnerungen mehr, und reservierte Geräte werden frei.
+            <br />
+            30 Tage lang kannst du sie unter „Veranstaltungen → Papierkorb“ wiederherstellen, danach ist sie endgültig weg.
             <div className="act2" style={{ marginTop: 8 }}>
               <button type="button" className="btn no sm" disabled={laeuft} onClick={() => void weg()}>
-                Ja, löschen
+                {laeuft ? 'Einen Moment …' : 'Ja, in den Papierkorb'}
               </button>
               <button type="button" className="btn ghost sm" onClick={() => setLoeschen(false)}>
                 Abbrechen
@@ -651,7 +665,7 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
           </div>
         ) : (
           <button type="button" className="btn no" onClick={() => setLoeschen(true)}>
-            Veranstaltung löschen
+            Veranstaltung löschen …
           </button>
         )}
         <button type="button" className="btn ghost" onClick={schliessen}>
@@ -791,4 +805,14 @@ function EingeladeneSheet({ offen, v, d, schliessen, fertig }: SheetProps) {
       </form>
     </Sheet>
   )
+}
+
+/** „1 Aufgabe“ / „12 Aufgaben“ / leer bei 0 */
+function anzahlText(n: number, eins: string, mehr: string) {
+  return n === 0 ? '' : `${n} ${n === 1 ? eins : mehr}`
+}
+
+/** „a, b und c“ */
+function aufzaehlen(teile: string[]) {
+  return teile.length < 2 ? (teile[0] ?? '') : `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`
 }

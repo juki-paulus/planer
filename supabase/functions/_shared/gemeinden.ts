@@ -90,6 +90,7 @@ export async function willkommenSenden(admin: SupabaseClient, gemeindeId: string
       .select('veranstaltungen!inner(titel, datum)')
       .eq('gemeinde_id', g.id)
       .gte('veranstaltungen.datum', heuteBerlin())
+      .is('veranstaltungen.geloescht_am', null)
     const veranstaltungen = (ev ?? [])
       .map((x) => (Array.isArray(x.veranstaltungen) ? x.veranstaltungen[0] : x.veranstaltungen) as { titel: string; datum: string })
       .sort((a, b) => a.datum.localeCompare(b.datum))
@@ -148,6 +149,7 @@ export async function einladungSenden(admin: SupabaseClient, gemeindeId: string,
     .from('veranstaltungen')
     .select('id, titel, datum, ort, personen!veranstaltungen_leitung_id_fkey(name)')
     .eq('id', veranstaltungId)
+    .is('geloescht_am', null)
     .maybeSingle()
   if (!v) return 'Veranstaltung nicht gefunden'
   if (v.datum < heuteBerlin()) return 'Veranstaltung ist vorbei'

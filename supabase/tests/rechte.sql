@@ -1403,6 +1403,128 @@ select test.als('Nord');
 select test.pruefe((select anfrage_ablehnung from public.veranstaltungen where titel = 'T Zweite Anfrage') = 'Technik ist verplant', 'Gemeinde sieht die Begründung');
 reset role;
 
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Papierkorb und Aufräumen nach 30 Tagen'
+insert into public.veranstaltungen (id, titel, datum, art, sichtbarkeit, leitung_id, erstellt_von) values
+  ('e3000000-0000-4000-8000-000000000090', 'T: Papierkorb', current_date + 32, 'juki', 'alle',
+   'e1000000-0000-4000-8000-000000000004', 'e1000000-0000-4000-8000-000000000004');
+insert into public.veranstaltung_gemeinden (veranstaltung_id, gemeinde_id) values
+  ('e3000000-0000-4000-8000-000000000090', 'e2000000-0000-4000-8000-000000000001');
+insert into public.aufgaben (veranstaltung_id, titel, gemeinde_id, faellig_am) values
+  ('e3000000-0000-4000-8000-000000000090', 'T: Aufgabe im Papierkorb', 'e2000000-0000-4000-8000-000000000001', current_date + 20);
+insert into public.teile (id, name, kategorie, anzahl) values ('e5000000-0000-4000-8000-000000000090', 'T: Beamer', 'Video', 2);
+insert into public.reservierungen (veranstaltung_id, teil_id, anzahl) values
+  ('e3000000-0000-4000-8000-000000000090', 'e5000000-0000-4000-8000-000000000090', 2);
+
+select test.als('Tim');
+select test.verboten($$select public.veranstaltung_in_papierkorb('e3000000-0000-4000-8000-000000000090')$$,
+  'Wer nicht verwaltet, legt keine Veranstaltung in den Papierkorb');
+reset role;
+select test.als('Mia');
+select test.verboten($$delete from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$,
+  'Direktes Löschen einer Veranstaltung geht nicht mehr');
+select test.verboten($$update public.veranstaltungen set geloescht_am = now() where id = 'e3000000-0000-4000-8000-000000000090'$$,
+  'In den Papierkorb nur über die Funktion');
+select test.erlaubt($$select public.veranstaltung_in_papierkorb('e3000000-0000-4000-8000-000000000090')$$,
+  'Veranstaltungsleitung legt ihre Veranstaltung in den Papierkorb');
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$) = 0,
+  '… danach sieht sie sie nicht mehr in der Liste');
+select test.pruefe(test.anzahl($$select * from public.papierkorb() where id = 'e3000000-0000-4000-8000-000000000090'
+  and inhalt like '%1 Aufgabe%' and endgueltig_am = current_date + 30$$) = 1,
+  '… aber im eigenen Papierkorb (mit Inhalt und Löschdatum)');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$) = 0
+  and test.anzahl($$select * from public.aufgaben where veranstaltung_id = 'e3000000-0000-4000-8000-000000000090'$$) = 0,
+  'Andere sehen weder Veranstaltung noch Aufgaben');
+select test.pruefe(test.anzahl($$select * from public.papierkorb()$$) = 0, 'Fremder Papierkorb bleibt leer');
+select test.verboten($$select public.papierkorb_wiederherstellen('veranstaltung', 'e3000000-0000-4000-8000-000000000090')$$,
+  'Wiederherstellen nur Leitung oder wer gelöscht hat');
+reset role;
+select test.als('Nord');
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$) = 0,
+  'Eingeladene Gemeinde sieht sie auch nicht mehr');
+reset role;
+select test.als('Leitung');
+select test.pruefe(test.anzahl($$select * from public.papierkorb() where id = 'e3000000-0000-4000-8000-000000000090' and geloescht_von = 'T Mia'$$) = 1,
+  'Leitung sieht den ganzen Papierkorb');
+reset role;
+-- Geräte sind wieder frei: der Beamer lässt sich am selben Tag woanders verplanen
+select test.erlaubt($$insert into public.reservierungen (veranstaltung_id, teil_id, anzahl)
+  values ('e3000000-0000-4000-8000-000000000007', 'e5000000-0000-4000-8000-000000000090', 2)$$,
+  'Geräte einer Veranstaltung im Papierkorb gelten als frei');
+select test.als('Mia');
+select test.pruefe((select public.papierkorb_wiederherstellen('veranstaltung', 'e3000000-0000-4000-8000-000000000090') ->> 'geraete_knapp') = 'T: Beamer',
+  'Wiederherstellen klappt und warnt, dass der Beamer inzwischen verplant ist');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'$$) = 1,
+  '… danach sehen alle sie wieder');
+reset role;
+select test.als('Mia');
+select test.erlaubt($$select public.veranstaltung_in_papierkorb('e3000000-0000-4000-8000-000000000090')$$, 'Nochmal in den Papierkorb');
+select test.verboten($$select public.papierkorb_endgueltig_loeschen('veranstaltung', 'e3000000-0000-4000-8000-000000000090', 'Falscher Name')$$,
+  'Endgültig löschen nur mit dem richtigen Namen');
+select test.erlaubt($$select public.papierkorb_endgueltig_loeschen('veranstaltung', 'e3000000-0000-4000-8000-000000000090', ' t: papierkorb ')$$,
+  'Endgültig löschen mit eingetipptem Namen');
+reset role;
+select test.pruefe(not exists (select 1 from public.veranstaltungen where id = 'e3000000-0000-4000-8000-000000000090'), '… dann ist sie wirklich weg');
+
+-- Dateien
+select test.als('Mia');
+select test.erlaubt($$insert into public.dateien (veranstaltung_id, titel, link)
+  values ('e3000000-0000-4000-8000-000000000001', 'T: Papierkorb-Link', 'https://example.org/ablauf')$$, 'Mitglied hängt einen Link an');
+reset role;
+select test.als('Tim');
+select test.verboten($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Papierkorb-Link'))$$,
+  'Fremde Dateien legt nur in den Papierkorb, wer sie hinzugefügt hat, verwaltet oder leitet');
+reset role;
+select test.als('Mia');
+select test.verboten($$delete from public.dateien where titel = 'T: Papierkorb-Link'$$, 'Direktes Löschen einer Datei geht nicht mehr');
+select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Papierkorb-Link'))$$,
+  'Eigene Datei in den Papierkorb');
+select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Papierkorb-Link'$$) = 0
+  and test.anzahl($$select * from public.papierkorb() where art = 'datei' and titel = 'T: Papierkorb-Link' and gehoert_zu = 'T: Für alle'$$) = 1,
+  '… weg aus der Liste, im eigenen Papierkorb');
+select test.erlaubt($$select public.papierkorb_wiederherstellen('datei', (select id from public.papierkorb() where titel = 'T: Papierkorb-Link'))$$,
+  'Datei wiederherstellen');
+select test.pruefe(test.anzahl($$select * from public.dateien where titel = 'T: Papierkorb-Link'$$) = 1, '… ist wieder da');
+reset role;
+select test.als('Nord');
+select test.erlaubt($$insert into public.dateien (id, veranstaltung_id, titel, link)
+  values ('e6000000-0000-4000-8000-000000000090', 'e3000000-0000-4000-8000-000000000003', 'T: Gast-Datei', 'https://example.org/gast')$$, 'Gemeinde hängt einen Link an');
+select test.erlaubt($$select public.datei_in_papierkorb((select id from public.dateien where titel = 'T: Gast-Datei'))$$,
+  'Gemeinde legt ihre Datei in den Papierkorb');
+reset role;
+select test.als('Mia');
+select test.verboten($$select public.papierkorb_wiederherstellen('datei', 'e6000000-0000-4000-8000-000000000090')$$,
+  'Von Gemeinden Gelöschtes holt nur die Leitung zurück');
+reset role;
+select test.als('Leitung');
+select test.pruefe(test.anzahl($$select * from public.papierkorb() where titel = 'T: Gast-Datei' and geloescht_von = 'Test-Gemeinde Nord'$$) = 1,
+  'Leitung sieht, welche Gemeinde die Datei gelöscht hat');
+reset role;
+
+-- Nächtliche Löschfrist: nach 30 Tagen endgültig; Kommentare entfernter Mitglieder bleiben
+update public.dateien set geloescht_am = now() - interval '31 days' where titel = 'T: Gast-Datei';
+insert into public.kommentare (aufgabe_id, person_id, text) values
+  ('e4000000-0000-4000-8000-000000000002', 'e1000000-0000-4000-8000-000000000007', 'T: Kommentar von früher');
+update public.personen set entfernt_am = now() - interval '31 days' where id = 'e1000000-0000-4000-8000-000000000007';
+-- (läuft wie der nächtliche Zeitplan ohne Anmeldung)
+select test.pruefe((privat.loeschfristen_anwenden() ->> 'ehemalige_mitglieder')::int >= 1, 'Löschfrist läuft');
+select test.pruefe(not exists (select 1 from public.dateien where titel = 'T: Gast-Datei'), 'Datei nach 30 Tagen im Papierkorb endgültig weg');
+select test.pruefe(exists (select 1 from public.dateien where titel = 'T: Papierkorb-Link'), 'Andere Dateien bleiben');
+select test.pruefe(not exists (select 1 from public.personen where id = 'e1000000-0000-4000-8000-000000000007')
+  and not exists (select 1 from auth.users where id = 'e0000000-0000-4000-8000-000000000007'),
+  'Entferntes Mitglied nach 30 Tagen endgültig gelöscht (mit Anmelde-Konto)');
+select test.pruefe(exists (select 1 from public.kommentare where text = 'T: Kommentar von früher' and person_id is null and gemeinde_id is null),
+  '… sein Kommentar bleibt stehen (ohne Namen)');
+select test.pruefe(exists (select 1 from public.personen where id = 'e1000000-0000-4000-8000-000000000004'), 'Aktive Mitglieder bleiben');
+select test.als('Mia');
+select test.verboten($$select privat.loeschfristen_anwenden()$$, 'Mitglieder können die Löschfrist nicht auslösen');
+reset role;
+
 \echo
 do $$
 declare n int; f text;

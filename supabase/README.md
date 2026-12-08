@@ -42,6 +42,7 @@ Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables �
 | `migrations/…_meine_geraete.sql` | „Meine Geräte“ (`meine_geraete`, `geraet_abmelden`), Warnmail bei neuer Anmeldung (Auslöser an `auth.sessions` → `privat.anmeldungen`, pg_cron jede Minute → Funktion `geraete`), Push-Abos gehören zur Anmeldung |
 | `functions/geraete` | Warnmail „Neue Anmeldung“ und „Das war ich nicht“ (alle Geräte abmelden) |
 | `migrations/…_loeschfrist_protokoll_kopie.sql` | Löschfrist: Ansprechpersonen, Mailverlauf und Leih-Protokolle 1 Jahr nach der Veranstaltung (pg_cron jede Nacht); `leih_protokolle.kopie_an` für eine Protokoll-Kopie |
+| `migrations/…_papierkorb.sql` | Papierkorb für Veranstaltungen und Dateien (`veranstaltung_in_papierkorb`, `datei_in_papierkorb`, `papierkorb`, `papierkorb_wiederherstellen`, `papierkorb_endgueltig_loeschen`); nach 30 Tagen endgültig. Entfernte Mitglieder nach 30 Tagen endgültig gelöscht; Kommentare bleiben („Ehemaliges Mitglied“) |
 | `templates/` | Deutsche Mail-Vorlagen (Code, Einladung) |
 
 ## Wer darf was? (Kurzfassung der Rechte-Regeln)
@@ -60,12 +61,18 @@ Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables �
 | Ansprechperson (Name, Handy, Mail) | wenn selbst eingetragen oder Veranstaltungsleitung | ✓ | ✓ | – |
 | Bestand sehen/anlegen/bearbeiten, Defekte, Inventur | – | ✓ | ✓ | – |
 | Lager-Teile löschen | – | – | ✓ | – |
+| Veranstaltung in den Papierkorb | als Veranstaltungsleitung | als Veranstaltungsleitung | ✓ | – |
+| Datei (Link) in den Papierkorb | eigene, als Veranstaltungsleitung | eigene, als Veranstaltungsleitung | ✓ | eigene |
+| Papierkorb: wiederherstellen, endgültig löschen | was man selbst gelöscht hat | was man selbst gelöscht hat | alles | – |
 | Leute einladen, Rollen, Entfernen, Gemeinden sperren | – | – | ✓ | – |
 | E-Mail-Adressen | nur eigene | nur eigene | alle | – |
 
 Zusätzlich prüft die Datenbank selbst (egal, was die App schickt):
 - Es gibt immer mindestens eine Leitung; niemand entfernt sich selbst.
-- Entfernte Personen sehen nichts mehr; ihre offenen Aufgaben werden frei, Einsätze ausgetragen.
+- Entfernte Personen sehen nichts mehr; ihre offenen Aufgaben werden frei, Einsätze ausgetragen. 30 Tage nach dem Entfernen
+  werden sie samt Anmelde-Konto gelöscht (Kommentare bleiben ohne Namen stehen).
+- Was im Papierkorb liegt, sieht niemand (auch keine Gemeinde), es gibt keine Erinnerungen, reservierte Geräte sind frei.
+  Löschen geht nur über den Papierkorb; nach 30 Tagen löscht die nächtliche Löschfrist endgültig.
 - „Geplant“ erst mit mindestens einem Techniker vor Ort.
 - Am selben Tag wird nicht mehr Technik verplant, als frei ist (defekte Stücke zählen nicht).
 - „Helfende gesucht“: nicht mehr Eintragungen als gebraucht.

@@ -4,7 +4,8 @@ import { Sheet, useMeldung } from '../components/Bausteine'
 import { VeranstaltungKarte } from '../components/Veranstaltung'
 import { AnfrageSheet } from '../components/Technik'
 import { terminWann } from '../components/Termine'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ladePapierkorb } from './Papierkorb'
 import { useAnmeldung } from '../lib/anmeldung'
 import { supabase } from '../lib/supabase'
 import {
@@ -79,6 +80,21 @@ export function Veranstaltungen() {
   const [tag, setTag] = useState<string | null>(null)
   const [meldung, zeigeMeldung] = useMeldung()
   const navigate = useNavigate()
+  const ort = useLocation()
+  const [imPapierkorb, setImPapierkorb] = useState(0)
+
+  // Meldung nach dem Löschen („liegt im Papierkorb …“)
+  useEffect(() => {
+    const m = (ort.state as { meldung?: string } | null)?.meldung
+    if (m) zeigeMeldung(m)
+  }, [ort.state, zeigeMeldung])
+
+  // Papierkorb: nur zeigen, wenn dort etwas für mich liegt
+  useEffect(() => {
+    ladePapierkorb()
+      .then((l) => setImPapierkorb(l.length))
+      .catch(() => setImPapierkorb(0))
+  }, [ort.key])
 
   if (!ich) return null
   const technikSicht = ich.istTechnik || ich.istLeitung
@@ -157,6 +173,11 @@ export function Veranstaltungen() {
             ))}
             {!aktiv.liste.length && <div className="card empty">Hier ist gerade nichts.</div>}
           </>
+        )}
+        {imPapierkorb > 0 && (
+          <Link to="/papierkorb" className="btn ghost wide" style={{ marginTop: 14 }}>
+            Papierkorb · {imPapierkorb}
+          </Link>
         )}
       </main>
 
