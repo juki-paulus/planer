@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Kopf } from '../components/Layout'
 import { config, fehlendeEinstellungen } from '../lib/config'
-import { holeDatenbankStand, pruefeVerbindung, type VerbindungsErgebnis } from '../lib/supabase'
+import { holeDatenbankStand, pruefeVerbindung, speicherGeschuetzt, type VerbindungsErgebnis } from '../lib/supabase'
 
 type Zeile = { farbe: 'grn' | 'org' | 'red' | ''; titel: string; text: string }
 
@@ -22,6 +22,10 @@ export function Status() {
   const [laeuft, setLaeuft] = useState(false)
   const [stand, setStand] = useState<Awaited<ReturnType<typeof holeDatenbankStand>> | null>(null)
   const fehlt = fehlendeEinstellungen()
+  const [geschuetzt, setGeschuetzt] = useState<boolean | null>(null)
+  useEffect(() => {
+    void speicherGeschuetzt().then(setGeschuetzt)
+  }, [])
 
   const pruefen = async () => {
     setLaeuft(true)
@@ -67,6 +71,16 @@ export function Status() {
       titel: installiert ? 'Als App installiert' : 'Im Browser geöffnet',
       text: installiert ? 'Läuft vom Startbildschirm.' : 'Über „Zum Home-Bildschirm“ lässt sich die App installieren.',
     },
+    geschuetzt
+      ? { farbe: 'grn', titel: 'Anmeldung geschützt', text: 'Der Browser löscht die Daten der App nicht von selbst.' }
+      : {
+          farbe: geschuetzt === false ? 'org' : '',
+          titel: geschuetzt === false ? 'Anmeldung nicht geschützt' : 'Schutz der Anmeldung unbekannt',
+          text:
+            geschuetzt === false
+              ? 'Bei wenig Speicher kann der Browser die Anmeldung löschen. Hilft meist: App installieren und Erinnerungen einschalten.'
+              : 'Dieser Browser sagt dazu nichts.',
+        },
   ]
 
   return (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { abmeldehinweis, supabase } from '../lib/supabase'
 import { istTest } from '../lib/config'
 import { Icon } from '../components/Icon'
 import { LogoMarke } from '../components/Bausteine'
@@ -23,6 +23,8 @@ export function Anmelden() {
   const [mini, setMini] = useState(() => miniBrowser())
   const [kopiert, setKopiert] = useState(false)
   const [iphoneHinweis, setIphoneHinweis] = useState(() => !miniBrowser() && istIphoneImBrowser())
+  // Warst du hier angemeldet und wurdest abgemeldet, ohne selbst auf „Abmelden“ zu tippen?
+  const [abgemeldet] = useState(() => abmeldehinweis())
 
   const zumCode = (adresse: string, wartezeit: number) => {
     localStorage.setItem('juki-letzte-email', adresse)
@@ -199,6 +201,18 @@ export function Anmelden() {
             <button type="button" className="btn ghost wide" onClick={() => setIphoneHinweis(false)}>
               Trotzdem hier im Browser anmelden
             </button>
+          </div>
+        )}
+        {abgemeldet && schritt === 'email' && !mini && (
+          <div className="card note">
+            <b>Du wurdest auf diesem Gerät abgemeldet</b>
+            <p className="meta" style={{ display: 'block', margin: '6px 0 0' }}>
+              Bitte melde dich einfach neu an. Passiert das öfter, sag der JuKi-Leitung Bescheid und nenne diese Zeile:
+            </p>
+            <p className="meta" style={{ display: 'block', margin: '6px 0 0', fontFamily: 'monospace' }}>
+              {abgemeldet.zeit ? abgemeldet.zeit.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' : ''}
+              {abgemeldet.grund}
+            </p>
           </div>
         )}
         {schritt === 'gast' ? (
