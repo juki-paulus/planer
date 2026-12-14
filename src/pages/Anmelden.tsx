@@ -8,6 +8,10 @@ import { funktionsFehler } from '../lib/anmeldung'
 import { imBrowserOeffnen, istIphoneImBrowser, miniBrowser } from '../lib/geraete'
 
 const WARTEZEIT = 60 // Sekunden bis zum nächsten Code (wie in Supabase eingestellt)
+// Der Code hat 8 Ziffern. Angenommen werden 6–10, damit die Anmeldung auch klappt, wenn die Länge
+// in Supabase einmal kurz anders ist als in der App (z. B. direkt nach einer Umstellung).
+const CODE_LAENGE = 8
+const codeGueltig = (c: string) => c.length >= 6 && c.length <= 10
 
 export function Anmelden() {
   const [schritt, setSchritt] = useState<'email' | 'code' | 'gast'>('email')
@@ -56,12 +60,12 @@ export function Anmelden() {
     // So kann niemand ausprobieren, welche Adressen eingetragen sind.
     if (error && error.status === 429) {
       // Meist: Für diese Adresse wurde gerade schon ein Code verschickt (z. B. vorhin im Browser).
-      // Der gilt 10 Minuten – also direkt zur Code-Eingabe statt warten.
+      // Der gilt 24 Stunden – also direkt zur Code-Eingabe statt warten.
       zumCode(adresse, WARTEZEIT)
       setFehler(
         error.code === 'over_email_send_rate_limit' && !/seconds|Sekunden/i.test(error.message)
-          ? 'Gerade wurden sehr viele Codes verschickt. Ein Code, den du in den letzten 10 Minuten bekommen hast, gilt noch. Sonst bitte etwas später nochmal.'
-          : 'Für diese Adresse wurde gerade schon ein Code verschickt. Schau in dein Postfach (auch im Spam) – der Code gilt 10 Minuten.',
+          ? 'Gerade wurden sehr viele Codes verschickt. Ein Code, den du in den letzten 24 Stunden bekommen hast, gilt noch. Sonst bitte etwas später nochmal.'
+          : 'Für diese Adresse wurde gerade schon ein Code verschickt. Schau in dein Postfach (auch im Spam) – der Code gilt 24 Stunden.',
       )
       return
     }
@@ -79,8 +83,8 @@ export function Anmelden() {
   const codePruefen = async (e?: FormEvent) => {
     e?.preventDefault()
     const c = code.replace(/\D/g, '')
-    if (c.length !== 6) {
-      setFehler('Der Code hat 6 Ziffern.')
+    if (!codeGueltig(c)) {
+      setFehler(`Der Code hat ${CODE_LAENGE} Ziffern.`)
       return
     }
     setLaeuft(true)
@@ -272,7 +276,7 @@ export function Anmelden() {
               {laeuft ? 'Einen Moment …' : 'Code anfordern'}
             </button>
             <p className="meta" style={{ display: 'block', margin: 0 }}>
-              Kein Passwort nötig. Du bekommst einen 6-stelligen Code per Mail. Die App ist nur für eingeladene Leute
+              Kein Passwort nötig. Du bekommst einen 8-stelligen Code per Mail. Die App ist nur für eingeladene Leute
               der JuKi Paulus.
             </p>
             <button
@@ -312,18 +316,18 @@ export function Anmelden() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]*"
-                maxLength={6}
-                placeholder="123456"
+                maxLength={10}
+                placeholder="12345678"
                 value={code}
                 onChange={(e) => {
-                  const c = e.target.value.replace(/\D/g, '').slice(0, 6)
+                  const c = e.target.value.replace(/\D/g, '').slice(0, 10)
                   setCode(c)
                   setFehler('')
                 }}
               />
             </label>
             {fehler && <p className="fehler" role="alert">{fehler}</p>}
-            <button className="btn" disabled={laeuft || code.length !== 6}>
+            <button className="btn" disabled={laeuft || !codeGueltig(code)}>
               {laeuft ? 'Prüfe …' : 'Anmelden'}
             </button>
             <div className="act2">

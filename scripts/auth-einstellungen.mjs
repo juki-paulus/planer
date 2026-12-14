@@ -26,14 +26,16 @@ if (!jetzt.ok) {
 }
 const alt = await jetzt.json()
 
-// Grundeinstellungen: nur eingeladene Adressen, Code statt Link, 6 Stellen, 10 Minuten gültig
+// Grundeinstellungen: nur eingeladene Adressen, Code statt Link, 8 Stellen, 24 Stunden gültig
+// (Owner 14.12.2026: nicht alle tippen den Code sofort ein. 86400 s ist das Höchste, was Supabase erlaubt.
+// 8 statt 6 Stellen gleicht die längere Gültigkeit aus; Buchstaben kann Supabase nicht.)
 const neu = {
   site_url: appUrl,
   uri_allow_list: appUrl,
   disable_signup: true,
   external_email_enabled: true,
-  mailer_otp_length: 6,
-  mailer_otp_exp: 600,
+  mailer_otp_length: 8,
+  mailer_otp_exp: 86400,
   smtp_max_frequency: 60,
 }
 
