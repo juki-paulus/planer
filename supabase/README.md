@@ -78,6 +78,11 @@ Zusätzlich prüft die Datenbank selbst (egal, was die App schickt):
 - „Geplant“ erst mit mindestens einem Techniker vor Ort.
 - Am selben Tag wird nicht mehr Technik verplant, als frei ist (defekte Stücke zählen nicht).
 - „Helfende gesucht“: nicht mehr Eintragungen als gebraucht.
+- Hauptamtliche Begleitung (`hauptamtlich_setzen`, nur Leitung): höchstens eine Person mit Leitung-Rolle. Sie wird bei
+  jeder neuen Veranstaltung außer Anfragen als `begleitung_id` eingetragen (bei der Auswahl auch bei allen kommenden) und
+  bekommt dieselben Hinweise wie die Veranstaltungsleitung. Begleitung ändern nur die Leitung; ohne Leitung-Rolle fällt sie weg.
+- „Ich wirke mit“ (`mitwirkende`): nur sich selbst, nur bei kommenden Veranstaltungen, die man sieht, nicht bei Anfragen.
+  Austragen: man selbst oder Verwaltende.
 - Gesperrte Gemeinden sehen nichts mehr; ausgeladene Gemeinden verlieren ihre offenen Aufgaben.
 - Wer etwas anlegt oder kommentiert, steht automatisch als Urheber:in drin und kann das nicht fälschen.
 - Anlegen mit Vorlage (`veranstaltung_anlegen`): Aufgaben aus der Vorlage entstehen mit, auch wenn eine andere Person

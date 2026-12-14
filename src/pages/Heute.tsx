@@ -20,21 +20,25 @@ function hinweiseFuer(d: Daten, ich: IchKurz): Hinweis[] {
   for (const v of d.veranstaltungen.filter((x) => x.datum >= h)) {
     const offen = d.aufgaben.filter((a) => a.veranstaltungId === v.id && !a.erledigtAm)
     const ziel = `/veranstaltungen/${v.id}`
-    if (v.leitungId === ich.id) {
+    // Veranstaltungsleitung und hauptamtliche Begleitung bekommen dieselben Hinweise
+    const aufsicht = v.leitungId === ich.id ? 'du leitest' : v.begleitungId === ich.id ? 'du begleitest' : ''
+    if (aufsicht) {
       const frei = offen.filter((a) => !a.personId && !a.gemeindeId).length
       if (frei)
-        raus.push({ key: `frei-${v.id}`, farbe: 'org', titel: `${frei} ${frei === 1 ? 'Aufgabe' : 'Aufgaben'} noch ohne Zuständige`, text: `${v.titel} · du leitest`, ziel })
+        raus.push({ key: `frei-${v.id}`, farbe: 'org', titel: `${frei} ${frei === 1 ? 'Aufgabe' : 'Aufgaben'} noch ohne Zuständige`, text: `${v.titel} · ${aufsicht}`, ziel })
       for (const a of offen.filter((x) => (x.personId || x.gemeindeId) && x.personId !== ich.id && tageBis(x.faelligAm) < 0)) {
         const wer = a.personId ? personName(d, a.personId) : (d.gemeinden.get(a.gemeindeId ?? '') ?? 'Gast')
-        raus.push({ key: `ueber-${a.id}`, farbe: 'red', titel: `${wer}: „${a.titel}“ ist überfällig`, text: `${v.titel} · du leitest`, ziel })
+        raus.push({ key: `ueber-${a.id}`, farbe: 'red', titel: `${wer}: „${a.titel}“ ist überfällig`, text: `${v.titel} · ${aufsicht}`, ziel })
       }
     }
     // Termine (Proben, Planungstreffen) in den nächsten 14 Tagen bei Veranstaltungen, an denen ich beteiligt bin
     const beteiligt =
       v.leitungId === ich.id ||
+      v.begleitungId === ich.id ||
       offen.some((a) => a.personId === ich.id) ||
       d.vorOrt.some((o) => o.veranstaltungId === v.id && o.personId === ich.id) ||
-      d.helfende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id)
+      d.helfende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id) ||
+      d.mitwirkende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id)
     if (beteiligt) {
       for (const t of d.termine.filter((x) => x.veranstaltungId === v.id && x.datum >= h && tageBis(x.datum) <= 14 && !x.personen.includes(ich.id)))
         raus.push({ key: `termin-${t.id}`, farbe: 'acc', titel: `${t.titel} · ${terminWann(t)}: Bist du dabei?`, text: `${v.titel}${t.ort ? ` · ${t.ort}` : ''}`, ziel })

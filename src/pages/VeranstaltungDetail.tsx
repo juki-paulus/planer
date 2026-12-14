@@ -106,7 +106,7 @@ export function VeranstaltungDetail() {
     await laden()
   }
 
-  const sub = [datumKurzJahr(v.datum), abstandText(v.datum), v.leitungId ? `Leitung: ${personName(daten, v.leitungId)}` : 'ohne Leitung', vorbei ? 'Archiv' : '', v.sichtbarkeit !== 'alle' ? SICHTBARKEIT[v.sichtbarkeit] : '']
+  const sub = [datumKurzJahr(v.datum), abstandText(v.datum), v.leitungId ? `Leitung: ${personName(daten, v.leitungId)}` : 'ohne Leitung', v.begleitungId ? `Begleitung: ${personName(daten, v.begleitungId)}` : '', vorbei ? 'Archiv' : '', v.sichtbarkeit !== 'alle' ? SICHTBARKEIT[v.sichtbarkeit] : '']
     .filter(Boolean)
     .join(' · ')
 
@@ -259,6 +259,7 @@ function AufgabenReiter({
   return (
     <>
       {v.helfendeGesucht && <HelfendeKarte v={v} d={d} ich={ich} ausfuehren={ausfuehren} />}
+      {v.art !== 'anfrage' && <MitwirkenKarte v={v} d={d} ich={ich} ausfuehren={ausfuehren} />}
       {verwalten && (
         <button className="btn ghost wide" style={{ margin: '8px 0 0' }} onClick={neu}>
           + Aufgabe hinzufügen
@@ -320,6 +321,46 @@ function HelfendeKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; 
   )
 }
 
+/** „Ich wirke mit“: Lust mitzumachen, auch ohne eigene Aufgabe (Sitzung 14.12.2026) */
+function MitwirkenKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; ich: IchKurz; ausfuehren: (p: Promise<Ergebnis>) => void }) {
+  const leute = d.mitwirkende.filter((m) => m.veranstaltungId === v.id)
+  const dabei = leute.some((m) => m.personId === ich.id)
+  const kommend = v.datum >= heute()
+  if (!kommend && !leute.length) return null
+  const umschalten = async (): Promise<Ergebnis> => {
+    const { error } = dabei
+      ? await supabase.from('mitwirkende').delete().eq('veranstaltung_id', v.id).eq('person_id', ich.id)
+      : await supabase.from('mitwirkende').insert({ veranstaltung_id: v.id, person_id: ich.id })
+    if (error) return { ok: false, text: fehlerText(error) }
+    return { ok: true, text: dabei ? 'Ausgetragen.' : 'Schön, dass du mitwirkst! Die Leitung sieht das beim Verteilen.' }
+  }
+  return (
+    <div className="card">
+      <div className="tbar">
+        <b>Wirken mit</b>
+        <span className="chip acc">{leute.length}</span>
+      </div>
+      {leute.length > 0 ? (
+        <div className="avs" style={{ marginTop: 8 }}>
+          {leute.map((m) => (
+            <Avatar key={m.personId} id={m.personId} name={personName(d, m.personId)} />
+          ))}
+        </div>
+      ) : null}
+      <p className="meta" style={{ display: 'block' }}>
+        {leute.length
+          ? leute.map((m) => (m.personId === ich.id ? 'du' : personName(d, m.personId))).join(', ')
+          : 'Lust mitzumachen, auch ohne feste Aufgabe? Trag dich ein.'}
+      </p>
+      {kommend && (
+        <button className={`btn wide${dabei ? ' ghost' : ''}`} onClick={() => ausfuehren(umschalten())}>
+          {dabei ? 'Doch nicht mitwirken' : 'Ich wirke mit'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function WerMachtWas({
   v,
   d,
@@ -338,8 +379,9 @@ function WerMachtWas({
   const auf = d.aufgaben.filter((a) => a.veranstaltungId === v.id)
   const vorOrt = d.vorOrt.filter((o) => o.veranstaltungId === v.id).map((o) => o.personId)
   const helfend = d.helfende.filter((h) => h.veranstaltungId === v.id).map((h) => h.personId)
+  const wirkenMit = d.mitwirkende.filter((m) => m.veranstaltungId === v.id).map((m) => m.personId)
   const eingeladen = d.eingeladene.filter((e) => e.veranstaltungId === v.id).map((e) => e.personId)
-  const leute = [...new Set([v.leitungId, ...auf.map((a) => a.personId), ...vorOrt, ...helfend].filter((x): x is string => !!x))]
+  const leute = [...new Set([v.leitungId, v.begleitungId, ...auf.map((a) => a.personId), ...vorOrt, ...helfend, ...wirkenMit].filter((x): x is string => !!x))]
   const gemeinden = [...new Set(auf.map((a) => a.gemeindeId).filter((x): x is string => !!x))]
 
   const leitungAendern = async (neu: string) => {
@@ -350,6 +392,14 @@ function WerMachtWas({
     setLaeuft(false)
     await geaendert(error ? fehlerText(error) : `${personName(d, neu)} leitet jetzt.`)
   }
+
+  const begleitungAendern = async (neu: string) => {
+    setLaeuft(true)
+    const { error } = await supabase.from('veranstaltungen').update({ begleitung_id: neu || null }).eq('id', v.id)
+    setLaeuft(false)
+    await geaendert(error ? fehlerText(error) : neu ? `${personName(d, neu)} begleitet jetzt.` : 'Keine Begleitung mehr.')
+  }
+  const zeigeBegleitung = v.art !== 'anfrage' || !!v.begleitungId
 
   return (
     <>
@@ -380,6 +430,36 @@ function WerMachtWas({
             v.leitungId && <Avatar id={v.leitungId} name={personName(d, v.leitungId)} />
           )}
         </div>
+        {zeigeBegleitung && (
+          <div className="row">
+            <div className="grow">
+              <span className="t">Begleitung (hauptamtlich)</span>
+              <div className="meta">Behält den Überblick und bekommt dieselben Hinweise wie die Leitung</div>
+            </div>
+            {ich.istLeitung ? (
+              <select
+                style={{ width: 'auto', maxWidth: '45%' }}
+                aria-label="Begleitung"
+                value={v.begleitungId ?? ''}
+                disabled={laeuft}
+                onChange={(e) => void begleitungAendern(e.target.value)}
+              >
+                <option value="">niemand</option>
+                {[...d.personen.values()]
+                  .filter((p) => (p.istLeitung && !p.entfernt) || p.id === v.begleitungId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            ) : v.begleitungId ? (
+              <Avatar id={v.begleitungId} name={personName(d, v.begleitungId)} />
+            ) : (
+              <span className="meta">niemand</span>
+            )}
+          </div>
+        )}
         <div className="row">
           <div className="grow">
             <span className="t">Sichtbar für</span>
@@ -402,7 +482,7 @@ function WerMachtWas({
       <h3>Wer macht was</h3>
       <div className="card">
         {leute.map((p) => {
-          const rollen = [p === v.leitungId && 'Leitung', vorOrt.includes(p) && 'Technik vor Ort', helfend.includes(p) && 'hilft mit'].filter(Boolean)
+          const rollen = [p === v.leitungId && 'Leitung', p === v.begleitungId && 'Begleitung', vorOrt.includes(p) && 'Technik vor Ort', helfend.includes(p) && 'hilft mit', wirkenMit.includes(p) && 'wirkt mit'].filter(Boolean)
           const ihre = auf.filter((a) => a.personId === p)
           return (
             <div className="row" style={{ alignItems: 'flex-start' }} key={p}>
@@ -551,6 +631,8 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
   const [titel, setTitel] = useState('')
   const [datum, setDatum] = useState('')
   const [sicht, setSicht] = useState<Sichtbarkeit>('alle')
+  const [leitung, setLeitung] = useState('')
+  const [begleitung, setBegleitung] = useState('')
   const [mit, setMit] = useState(true)
   const [loeschen, setLoeschen] = useState(false)
   const [fehler, setFehler] = useState('')
@@ -561,6 +643,8 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
     setTitel(v.titel)
     setDatum(v.datum)
     setSicht(v.sichtbarkeit)
+    setLeitung(v.leitungId ?? '')
+    setBegleitung(v.begleitungId ?? '')
     setMit(true)
     setLoeschen(false)
     setFehler('')
@@ -574,13 +658,7 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
     e.preventDefault()
     if (!titel.trim() || !datum) return setFehler('Bitte Name und Datum eintragen.')
     setLaeuft(true)
-    if (titel.trim() !== v.titel || sicht !== v.sichtbarkeit) {
-      const { error } = await supabase.from('veranstaltungen').update({ titel: titel.trim(), sichtbarkeit: sicht }).eq('id', v.id)
-      if (error) {
-        setLaeuft(false)
-        return setFehler(fehlerText(error))
-      }
-    }
+    // Datum zuerst verschieben: Wer die Leitung abgibt, darf danach evtl. nichts mehr ändern
     if (verschoben) {
       const { error } = await supabase.rpc('veranstaltung_verschieben', { p_id: v.id, p_datum: datum, p_deadlines_mit: mit })
       if (error) {
@@ -588,9 +666,22 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
         return setFehler(fehlerText(error))
       }
     }
+    const aenderung: Record<string, unknown> = {}
+    if (titel.trim() !== v.titel) aenderung.titel = titel.trim()
+    if (sicht !== v.sichtbarkeit) aenderung.sichtbarkeit = sicht
+    if (ich.istLeitung && (begleitung || null) !== v.begleitungId) aenderung.begleitung_id = begleitung || null
+    if (leitung && leitung !== v.leitungId) aenderung.leitung_id = leitung
+    if (Object.keys(aenderung).length) {
+      const { error } = await supabase.from('veranstaltungen').update(aenderung).eq('id', v.id)
+      if (error) {
+        setLaeuft(false)
+        return setFehler(fehlerText(error))
+      }
+    }
     setLaeuft(false)
+    const neueLeitung = leitung && leitung !== v.leitungId ? ` ${personName(d, leitung)} leitet jetzt.` : ''
     const mitgewandert = [offeneAufgaben && 'offenen Deadlines', kommendeTermine && 'Termine'].filter(Boolean).join(' und ')
-    await fertig(verschoben && mit && mitgewandert ? `Gespeichert. Die ${mitgewandert} sind mitgewandert.` : 'Gespeichert.')
+    await fertig((verschoben && mit && mitgewandert ? `Gespeichert. Die ${mitgewandert} sind mitgewandert.` : 'Gespeichert.') + neueLeitung)
   }
 
   // Was hängt dran? (für die Nachfrage vor dem Papierkorb)
@@ -637,6 +728,40 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
             </select>
           </label>
         </div>
+        <label>
+          Leitung
+          <select value={leitung} onChange={(e) => setLeitung(e.target.value)}>
+            {!leitung && <option value="">niemand</option>}
+            {[...d.personen.values()]
+              .filter((p) => !p.entfernt || p.id === v.leitungId)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.id === ich.id ? ' (du)' : ''}
+                </option>
+              ))}
+          </select>
+        </label>
+        {v.leitungId === ich.id && leitung !== ich.id && !ich.istLeitung && (
+          <p className="meta" style={{ display: 'block', margin: 0 }}>
+            Danach kannst du hier keine Aufgaben mehr verteilen. {personName(d, leitung)} übernimmt und bekommt die Hinweise.
+          </p>
+        )}
+        {ich.istLeitung && (v.art !== 'anfrage' || !!v.begleitungId) && (
+          <label>
+            Begleitung (hauptamtlich)
+            <select value={begleitung} onChange={(e) => setBegleitung(e.target.value)}>
+              <option value="">niemand</option>
+              {[...d.personen.values()]
+                .filter((p) => (p.istLeitung && !p.entfernt) || p.id === v.begleitungId)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         {verschoben !== 0 && (offeneAufgaben > 0 || kommendeTermine > 0) && (
           <label className="cb">
             <input type="checkbox" checked={mit} onChange={(e) => setMit(e.target.checked)} />

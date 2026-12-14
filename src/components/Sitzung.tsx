@@ -17,6 +17,11 @@ export function Sitzung({
 }) {
   const offen = d.aufgaben.filter((a) => a.veranstaltungId === v.id && !a.erledigtAm)
   const leute = [...d.personen.values()].filter((p) => !p.entfernt)
+  // „Ich wirke mit“: wen die Leitung beim Verteilen ansprechen kann
+  const mw = d.mitwirkende.filter((m) => m.veranstaltungId === v.id).map((m) => m.personId)
+  const name = (id: string) => d.personen.get(id)?.name ?? 'Ehemaliges Mitglied'
+  const wirkenMit = mw.map(name)
+  const nochOhne = mw.filter((id) => !d.aufgaben.some((a) => a.veranstaltungId === v.id && a.personId === id)).map(name)
   const [titel, setTitel] = useState('')
   const [person, setPerson] = useState('')
   const vorschlag = plusTage(heute(), 7)
@@ -57,6 +62,11 @@ export function Sitzung({
   return (
     <>
       <p className="meta hinweis-text">Für die Sitzung: Person und Deadline direkt ändern, alles wird sofort gespeichert.</p>
+      {wirkenMit.length > 0 && (
+        <p className="meta hinweis-text">
+          <b>Wirken mit:</b> {wirkenMit.join(', ')} – noch ohne Aufgabe: {nochOhne.length ? nochOhne.join(', ') : 'niemand'}
+        </p>
+      )}
       <div className="card">
         {offen.map((a) => (
           <div className="qrow" key={a.id}>

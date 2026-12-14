@@ -451,6 +451,16 @@ function AnlegenSheet({
             Danach verteilt {d.personen.get(leitung)?.name} die Aufgaben und ändert den Zeitplan.
           </p>
         )}
+        {(() => {
+          const h = [...d.personen.values()].find((p) => p.hauptamtlich && !p.entfernt)
+          return (
+            h && (
+              <p className="meta" style={{ display: 'block', margin: 0 }}>
+                Begleitung: {h.id === ich.id ? 'du' : h.name} (hauptamtlich) wird automatisch eingetragen.
+              </p>
+            )
+          )
+        })()}
         <label>
           Ort
           <input value={ort} onChange={(e) => setOrt(e.target.value)} maxLength={120} />
