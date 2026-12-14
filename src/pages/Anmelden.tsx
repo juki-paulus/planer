@@ -56,12 +56,12 @@ export function Anmelden() {
     // So kann niemand ausprobieren, welche Adressen eingetragen sind.
     if (error && error.status === 429) {
       // Meist: Für diese Adresse wurde gerade schon ein Code verschickt (z. B. vorhin im Browser).
-      // Der gilt 10 Minuten – also direkt zur Code-Eingabe statt warten.
+      // Der gilt 24 Stunden – also direkt zur Code-Eingabe statt warten.
       zumCode(adresse, WARTEZEIT)
       setFehler(
         error.code === 'over_email_send_rate_limit' && !/seconds|Sekunden/i.test(error.message)
-          ? 'Gerade wurden sehr viele Codes verschickt. Ein Code, den du in den letzten 10 Minuten bekommen hast, gilt noch. Sonst bitte etwas später nochmal.'
-          : 'Für diese Adresse wurde gerade schon ein Code verschickt. Schau in dein Postfach (auch im Spam) – der Code gilt 10 Minuten.',
+          ? 'Gerade wurden sehr viele Codes verschickt. Ein Code, den du in den letzten 24 Stunden bekommen hast, gilt noch. Sonst bitte etwas später nochmal.'
+          : 'Für diese Adresse wurde gerade schon ein Code verschickt. Schau in dein Postfach (auch im Spam) – der Code gilt 24 Stunden.',
       )
       return
     }
