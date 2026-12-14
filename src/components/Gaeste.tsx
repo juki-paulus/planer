@@ -287,7 +287,7 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
   const loeschen = async (x: Gemeinde) => {
     if (
       !window.confirm(
-        `${x.name} ganz löschen?\n\nCode, Zugang und Mail-Adresse sind dann weg, ebenso Einladungen und Kommentare der Gemeinde. ` +
+        `${x.name} ganz löschen?\n\nCode, Zugang, Mail-Adresse und Einladungen sind dann weg. Kommentare der Gemeinde bleiben als „Ehemaliger Gast“ stehen. ` +
           'Übernommene Aufgaben werden wieder frei. Das lässt sich nicht rückgängig machen.',
       )
     )
