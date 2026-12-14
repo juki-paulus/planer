@@ -1685,9 +1685,9 @@ reset role;
 \echo
 \echo '— Uhrzeit und allgemeine Aufgaben'
 select test.als('Mia');
-select test.pruefe((select beginn from public.veranstaltungen
-                     where id = (select public.veranstaltung_anlegen('T: Kurz am Abend', current_date + 40, null, null, 'alle', null, '{}', '18:30'))) = '18:30',
+select test.erlaubt($$select public.veranstaltung_anlegen('T: Kurz am Abend', current_date + 40, null, null, 'alle', null, '{}', '18:30')$$,
   'Veranstaltung mit Beginn anlegen');
+select test.pruefe((select beginn from public.veranstaltungen where titel = 'T: Kurz am Abend') = '18:30', '… der Beginn ist gespeichert');
 select test.erlaubt($$update public.veranstaltungen set beginn = '19:00' where titel = 'T: Kurz am Abend'$$, 'Veranstaltungsleitung ändert den Beginn');
 select test.verboten($$insert into public.aufgaben (titel, faellig_am) values ('T: Allgemein von Mia', current_date + 5)$$,
   'Allgemeine Aufgaben legt nur die Leitung an');
