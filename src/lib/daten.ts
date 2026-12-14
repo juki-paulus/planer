@@ -97,6 +97,8 @@ export type Daten = {
   ansprechpersonen: Map<string, Ansprechperson>
   vorOrt: { veranstaltungId: string; personId: string }[]
   helfende: { veranstaltungId: string; personId: string }[]
+  /** „Ich wirke mit“ (14.12.2026): Lust mitzumachen, auch ohne eigene Aufgabe */
+  mitwirkende: { veranstaltungId: string; personId: string }[]
   eingeladene: { veranstaltungId: string; personId: string }[]
   zeitplan: ZeitplanPunkt[]
   /** sortiert nach Datum und Uhrzeit */
@@ -109,7 +111,7 @@ export type Daten = {
 }
 
 async function ladeAlles(): Promise<Daten> {
-  const [v, a, p, g, t, o, h, e, z, k, kz, df, ap, vg, tm, tt, ah] = await Promise.all([
+  const [v, a, p, g, t, o, h, e, z, k, kz, df, ap, vg, tm, tt, ah, mw] = await Promise.all([
     supabase
       .from('veranstaltungen')
       .select(
@@ -133,8 +135,9 @@ async function ladeAlles(): Promise<Daten> {
     supabase.from('termine').select('id, veranstaltung_id, titel, datum, uhrzeit, ort, notiz').order('datum').order('uhrzeit', { nullsFirst: true }),
     supabase.from('termin_teilnahmen').select('termin_id, person_id, gemeinde_id').order('eingetragen_am'),
     supabase.from('aufgabe_helfende').select('aufgabe_id, person_id').order('eingetragen_am'),
+    supabase.from('mitwirkende').select('veranstaltung_id, person_id').order('eingetragen_am'),
   ])
-  const fehler = [v, a, p, g, t, o, h, e, z, k, kz, df, ap, vg, tm, tt, ah].find((x) => x.error)
+  const fehler = [v, a, p, g, t, o, h, e, z, k, kz, df, ap, vg, tm, tt, ah, mw].find((x) => x.error)
   if (fehler?.error) throw fehler.error
 
   const paare = (rows: { veranstaltung_id: string; person_id: string }[] | null) =>
@@ -204,6 +207,7 @@ async function ladeAlles(): Promise<Daten> {
     ansprechpersonen: new Map((ap.data ?? []).map((r) => [r.veranstaltung_id, { name: r.name, handy: r.handy, email: r.email }])),
     vorOrt: paare(o.data),
     helfende: paare(h.data),
+    mitwirkende: paare(mw.data),
     eingeladene: paare(e.data),
     zeitplan: (z.data ?? []).map((r) => ({ id: r.id, veranstaltungId: r.veranstaltung_id, uhrzeit: String(r.uhrzeit).slice(0, 5), was: r.was })),
     termine: (tm.data ?? []).map((r) => {

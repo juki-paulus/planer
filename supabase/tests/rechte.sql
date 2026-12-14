@@ -1658,6 +1658,27 @@ select test.pruefe((select not ist_hauptamtlich from public.personen where id = 
 select test.pruefe((select public.hauptamtlich_setzen(null)) = 0, 'Leitung kann „niemand hauptamtlich“ einstellen');
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- „Ich wirke mit“ (Sitzung 14.12.)
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Ich wirke mit'
+select test.als('Mia');
+select test.erlaubt($$insert into public.mitwirkende (veranstaltung_id, person_id) values ('e3000000-0000-4000-8000-0000000000b3', privat.ich())$$,
+  'Mitglied sagt „Ich wirke mit“');
+select test.verboten($$insert into public.mitwirkende (veranstaltung_id, person_id) values ('e3000000-0000-4000-8000-0000000000b3', 'e1000000-0000-4000-8000-000000000002')$$,
+  'Andere trägt man nicht ein');
+select test.verboten($$insert into public.mitwirkende (veranstaltung_id, person_id) values ('e3000000-0000-4000-8000-0000000000b2', privat.ich())$$,
+  'Nicht bei Anfragen');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl($$select * from public.mitwirkende where veranstaltung_id = 'e3000000-0000-4000-8000-0000000000b3'$$) = 1, 'Andere sehen, wer mitwirkt');
+select test.verboten($$delete from public.mitwirkende where veranstaltung_id = 'e3000000-0000-4000-8000-0000000000b3'$$, 'Andere tragen niemanden aus');
+reset role;
+select test.als('Mia');
+select test.erlaubt($$delete from public.mitwirkende where veranstaltung_id = 'e3000000-0000-4000-8000-0000000000b3' and person_id = privat.ich()$$, 'Selbst wieder austragen');
+reset role;
+
 \echo
 do $$
 declare n int; f text;

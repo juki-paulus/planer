@@ -37,7 +37,8 @@ function hinweiseFuer(d: Daten, ich: IchKurz): Hinweis[] {
       v.begleitungId === ich.id ||
       offen.some((a) => a.personId === ich.id) ||
       d.vorOrt.some((o) => o.veranstaltungId === v.id && o.personId === ich.id) ||
-      d.helfende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id)
+      d.helfende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id) ||
+      d.mitwirkende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id)
     if (beteiligt) {
       for (const t of d.termine.filter((x) => x.veranstaltungId === v.id && x.datum >= h && tageBis(x.datum) <= 14 && !x.personen.includes(ich.id)))
         raus.push({ key: `termin-${t.id}`, farbe: 'acc', titel: `${t.titel} · ${terminWann(t)}: Bist du dabei?`, text: `${v.titel}${t.ort ? ` · ${t.ort}` : ''}`, ziel })

@@ -33,6 +33,7 @@ export function VeranstaltungKarte({ v, d, reiter }: { v: Veranstaltung; d: Date
   const t = tagUndMonat(v.datum)
   const technik = d.technik.get(v.id)
   const helfend = d.helfende.filter((h) => h.veranstaltungId === v.id).length
+  const wirkenMit = d.mitwirkende.filter((m) => m.veranstaltungId === v.id).length
   const nr = v.konzeptId ? d.veranstaltungen.filter((x) => x.konzeptId === v.konzeptId && x.datum <= v.datum).length : 0
   const termin = d.termine.find((x) => x.veranstaltungId === v.id && x.datum >= heute())
   return (
@@ -56,6 +57,7 @@ export function VeranstaltungKarte({ v, d, reiter }: { v: Veranstaltung; d: Date
               {helfend} von {v.helfendeGesucht} Helfenden
             </span>
           )}
+          {wirkenMit > 0 && <span className="chip acc">{wirkenMit} {wirkenMit === 1 ? "wirkt" : "wirken"} mit</span>}
           {termin && (
             <span className="chip">
               {termin.titel} {datumKurz(termin.datum)}

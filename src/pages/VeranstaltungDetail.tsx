@@ -259,6 +259,7 @@ function AufgabenReiter({
   return (
     <>
       {v.helfendeGesucht && <HelfendeKarte v={v} d={d} ich={ich} ausfuehren={ausfuehren} />}
+      {v.art !== 'anfrage' && <MitwirkenKarte v={v} d={d} ich={ich} ausfuehren={ausfuehren} />}
       {verwalten && (
         <button className="btn ghost wide" style={{ margin: '8px 0 0' }} onClick={neu}>
           + Aufgabe hinzufügen
@@ -320,6 +321,46 @@ function HelfendeKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; 
   )
 }
 
+/** „Ich wirke mit“: Lust mitzumachen, auch ohne eigene Aufgabe (Sitzung 14.12.2026) */
+function MitwirkenKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; ich: IchKurz; ausfuehren: (p: Promise<Ergebnis>) => void }) {
+  const leute = d.mitwirkende.filter((m) => m.veranstaltungId === v.id)
+  const dabei = leute.some((m) => m.personId === ich.id)
+  const kommend = v.datum >= heute()
+  if (!kommend && !leute.length) return null
+  const umschalten = async (): Promise<Ergebnis> => {
+    const { error } = dabei
+      ? await supabase.from('mitwirkende').delete().eq('veranstaltung_id', v.id).eq('person_id', ich.id)
+      : await supabase.from('mitwirkende').insert({ veranstaltung_id: v.id, person_id: ich.id })
+    if (error) return { ok: false, text: fehlerText(error) }
+    return { ok: true, text: dabei ? 'Ausgetragen.' : 'Schön, dass du mitwirkst! Die Leitung sieht das beim Verteilen.' }
+  }
+  return (
+    <div className="card">
+      <div className="tbar">
+        <b>Wirken mit</b>
+        <span className="chip acc">{leute.length}</span>
+      </div>
+      {leute.length > 0 ? (
+        <div className="avs" style={{ marginTop: 8 }}>
+          {leute.map((m) => (
+            <Avatar key={m.personId} id={m.personId} name={personName(d, m.personId)} />
+          ))}
+        </div>
+      ) : null}
+      <p className="meta" style={{ display: 'block' }}>
+        {leute.length
+          ? leute.map((m) => (m.personId === ich.id ? 'du' : personName(d, m.personId))).join(', ')
+          : 'Lust mitzumachen, auch ohne feste Aufgabe? Trag dich ein.'}
+      </p>
+      {kommend && (
+        <button className={`btn wide${dabei ? ' ghost' : ''}`} onClick={() => ausfuehren(umschalten())}>
+          {dabei ? 'Doch nicht mitwirken' : 'Ich wirke mit'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function WerMachtWas({
   v,
   d,
@@ -338,8 +379,9 @@ function WerMachtWas({
   const auf = d.aufgaben.filter((a) => a.veranstaltungId === v.id)
   const vorOrt = d.vorOrt.filter((o) => o.veranstaltungId === v.id).map((o) => o.personId)
   const helfend = d.helfende.filter((h) => h.veranstaltungId === v.id).map((h) => h.personId)
+  const wirkenMit = d.mitwirkende.filter((m) => m.veranstaltungId === v.id).map((m) => m.personId)
   const eingeladen = d.eingeladene.filter((e) => e.veranstaltungId === v.id).map((e) => e.personId)
-  const leute = [...new Set([v.leitungId, v.begleitungId, ...auf.map((a) => a.personId), ...vorOrt, ...helfend].filter((x): x is string => !!x))]
+  const leute = [...new Set([v.leitungId, v.begleitungId, ...auf.map((a) => a.personId), ...vorOrt, ...helfend, ...wirkenMit].filter((x): x is string => !!x))]
   const gemeinden = [...new Set(auf.map((a) => a.gemeindeId).filter((x): x is string => !!x))]
 
   const leitungAendern = async (neu: string) => {
@@ -440,7 +482,7 @@ function WerMachtWas({
       <h3>Wer macht was</h3>
       <div className="card">
         {leute.map((p) => {
-          const rollen = [p === v.leitungId && 'Leitung', p === v.begleitungId && 'Begleitung', vorOrt.includes(p) && 'Technik vor Ort', helfend.includes(p) && 'hilft mit'].filter(Boolean)
+          const rollen = [p === v.leitungId && 'Leitung', p === v.begleitungId && 'Begleitung', vorOrt.includes(p) && 'Technik vor Ort', helfend.includes(p) && 'hilft mit', wirkenMit.includes(p) && 'wirkt mit'].filter(Boolean)
           const ihre = auf.filter((a) => a.personId === p)
           return (
             <div className="row" style={{ alignItems: 'flex-start' }} key={p}>
