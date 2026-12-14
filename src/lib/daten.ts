@@ -17,6 +17,8 @@ export type Veranstaltung = {
   ort: string
   sichtbarkeit: Sichtbarkeit
   leitungId: string | null
+  /** Hauptamtliche Begleitung (14.12.2026): zusätzlich zur Leitung, zum Überblick; bei Anfragen leer */
+  begleitungId: string | null
   erstelltVon: string | null
   konzeptId: string | null
   anfrageVon: string | null
@@ -66,7 +68,7 @@ export type TechnikAnfrage = {
 }
 export type Ansprechperson = { name: string | null; handy: string | null; email: string | null }
 
-export type PersonKurz = { id: string; name: string; entfernt: boolean; istTechnik: boolean }
+export type PersonKurz = { id: string; name: string; entfernt: boolean; istTechnik: boolean; istLeitung: boolean; hauptamtlich: boolean }
 export type Vorlage = { id: string; name: string; aufgaben: { titel: string; tage: number }[]; zeitplan: number }
 export type ZeitplanPunkt = { id: string; veranstaltungId: string; uhrzeit: string; was: string }
 /** Termin vor (oder nach) der Veranstaltung: Probe, Planungstreffen … */
@@ -111,11 +113,11 @@ async function ladeAlles(): Promise<Daten> {
     supabase
       .from('veranstaltungen')
       .select(
-        'id, titel, datum, art, vorlage_id, ort, sichtbarkeit, leitung_id, erstellt_von, konzept_id, anfrage_von, anfrage_notiz, helfende_gesucht, nachbesprechung, anfrage_gemeinde, anfrage_status, anfrage_ablehnung, wunsch_technik, wunsch_helfende',
+        'id, titel, datum, art, vorlage_id, ort, sichtbarkeit, leitung_id, begleitung_id, erstellt_von, konzept_id, anfrage_von, anfrage_notiz, helfende_gesucht, nachbesprechung, anfrage_gemeinde, anfrage_status, anfrage_ablehnung, wunsch_technik, wunsch_helfende',
       )
       .order('datum'),
     supabase.from('aufgaben').select('id, veranstaltung_id, titel, beschreibung, person_id, gemeinde_id, faellig_am, erledigt_am').order('faellig_am'),
-    supabase.from('personen').select('id, name, entfernt_am, ist_technik').order('name'),
+    supabase.from('personen').select('id, name, entfernt_am, ist_technik, ist_leitung, ist_hauptamtlich').order('name'),
     supabase.from('gemeinden').select('id, name, gesperrt').order('name'),
     supabase.from('technik_anfragen').select('veranstaltung_id, status, zustaendig_id, beschreibung, angefragt_von_person, angefragt_von_gemeinde, ablehnungsgrund'),
     supabase.from('technik_vor_ort').select('veranstaltung_id, person_id'),
@@ -152,6 +154,7 @@ async function ladeAlles(): Promise<Daten> {
       ort: r.ort,
       sichtbarkeit: r.sichtbarkeit,
       leitungId: r.leitung_id,
+      begleitungId: r.begleitung_id,
       erstelltVon: r.erstellt_von,
       konzeptId: r.konzept_id,
       anfrageVon: r.anfrage_von,
@@ -174,7 +177,14 @@ async function ladeAlles(): Promise<Daten> {
       faelligAm: r.faellig_am,
       erledigtAm: r.erledigt_am,
     })),
-    personen: new Map((p.data ?? []).map((r) => [r.id, { id: r.id, name: r.name, entfernt: !!r.entfernt_am, istTechnik: r.ist_technik }])),
+    personen: new Map((p.data ?? []).map((r) => [r.id, {
+        id: r.id,
+        name: r.name,
+        entfernt: !!r.entfernt_am,
+        istTechnik: r.ist_technik,
+        istLeitung: r.ist_leitung,
+        hauptamtlich: r.ist_hauptamtlich,
+      }])),
     gemeinden: new Map((g.data ?? []).map((r) => [r.id, r.name])),
     gemeindenGesperrt: new Set((g.data ?? []).filter((r) => r.gesperrt).map((r) => r.id)),
     gaeste: (vg.data ?? []).map((r) => ({ veranstaltungId: r.veranstaltung_id, gemeindeId: r.gemeinde_id })),

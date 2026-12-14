@@ -11,6 +11,7 @@ type Person = {
   email: string | null
   istLeitung: boolean
   istTechnik: boolean
+  hauptamtlich: boolean
   eingeladenAm: string
   angemeldetAm: string | null
   offeneAufgaben: number
@@ -51,7 +52,7 @@ export function Mitglieder() {
     const [p, s, a, ex] = await Promise.all([
       supabase
         .from('personen')
-        .select('id, name, ist_leitung, ist_technik, eingeladen_am, personen_emails(email)')
+        .select('id, name, ist_leitung, ist_technik, ist_hauptamtlich, eingeladen_am, personen_emails(email)')
         .is('entfernt_am', null)
         .order('name'),
       supabase.rpc('einladungsstatus'),
@@ -80,6 +81,7 @@ export function Mitglieder() {
           email: Array.isArray(m) ? (m[0]?.email ?? null) : (m?.email ?? null),
           istLeitung: x.ist_leitung,
           istTechnik: x.ist_technik,
+          hauptamtlich: x.ist_hauptamtlich,
           eingeladenAm: x.eingeladen_am,
           angemeldetAm: angemeldet.get(x.id) ?? null,
           offeneAufgaben: aufgaben.get(x.id) ?? 0,
@@ -102,6 +104,23 @@ export function Mitglieder() {
     } else {
       zeigeMeldung(`${p.name} ist jetzt ${ROLLEN.find(([k]) => k === r)?.[1]}.`)
       if (p.id === ich?.id) await neuLaden() // eigene Rolle geändert → Navigation anpassen
+    }
+    await laden()
+  }
+
+  const hauptamtlichSetzen = async (id: string) => {
+    const p = (leute ?? []).find((x) => x.id === id)
+    setBeschaeftigt('hauptamtlich')
+    const { data, error } = await supabase.rpc('hauptamtlich_setzen', { p_person: id || null })
+    setBeschaeftigt(null)
+    if (error) zeigeMeldung(error.code === 'P0001' ? error.message : 'Das hat nicht geklappt. Bitte nochmal versuchen.')
+    else if (!p) zeigeMeldung('Niemand ist mehr als hauptamtlich eingetragen. Neue Veranstaltungen bekommen keine Begleitung.')
+    else {
+      const n = Number(data ?? 0)
+      zeigeMeldung(
+        `${p.name} begleitet jetzt alle neuen Veranstaltungen.` +
+          (n ? ` Bei ${n} kommenden ${n === 1 ? 'Veranstaltung' : 'Veranstaltungen'} nachgetragen.` : ''),
+      )
     }
     await laden()
   }
@@ -219,6 +238,39 @@ export function Mitglieder() {
           </>
         )}
 
+        {leute !== null && (
+          <>
+            <h3>Hauptamtliche Begleitung</h3>
+            <div className="card">
+              <div className="row wrap">
+                <div className="grow">
+                  <span className="t">Begleitet jede Veranstaltung</span>
+                  <div className="meta" style={{ display: 'block' }}>
+                    Wird bei jeder neuen Veranstaltung (außer Anfragen) neben der Leitung eingetragen und bekommt dieselben Hinweise:
+                    überfällige Aufgaben und neue Kommentare. Nur Personen mit Leitung-Rolle.
+                  </div>
+                </div>
+                <select
+                  aria-label="Hauptamtliche Begleitung"
+                  value={leute.find((p) => p.hauptamtlich)?.id ?? ''}
+                  disabled={beschaeftigt === 'hauptamtlich'}
+                  onChange={(e) => void hauptamtlichSetzen(e.target.value)}
+                  style={{ width: 'auto', maxWidth: '100%' }}
+                >
+                  <option value="">niemand</option>
+                  {leute
+                    .filter((p) => p.istLeitung)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            </div>
+          </>
+        )}
+
         <h3>Dabei · {dabei.length}</h3>
         <div className="card">
           {leute === null && !ladeFehler && <div className="empty">Wird geladen …</div>}
@@ -230,6 +282,7 @@ export function Mitglieder() {
                 <span className="t">
                   {p.name}
                   {p.id === ich.id && <span className="meta" style={{ display: 'inline' }}> · du</span>}
+                  {p.hauptamtlich && <span className="meta" style={{ display: 'inline' }}> · hauptamtlich</span>}
                 </span>
                 <div className="meta">
                   <span>
@@ -321,6 +374,9 @@ export function Mitglieder() {
             <br />
             <b>Leitung:</b> sieht alle Veranstaltungen, verwaltet Veranstaltungen, Mitglieder und Gemeinden und vergibt
             die Leitung-Rolle. Technik planen nur Techniker; bei Technik sieht die Leitung nur den Stand.
+            <br />
+            <b>Hauptamtlich:</b> eine Person mit Leitung-Rolle, die bei jeder Veranstaltung (außer Anfragen) als
+            Begleitung eingetragen ist und dieselben Hinweise bekommt wie die Veranstaltungsleitung.
             <br />
             <b>Leitung &amp; Technik:</b> darf beides und als Einzige die Technik-Rolle vergeben. Es muss immer
             mindestens eine Leitung und eine Person mit Leitung &amp; Technik geben.

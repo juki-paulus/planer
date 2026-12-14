@@ -1609,6 +1609,55 @@ select test.pruefe((select public.speicher_belegt()) is not null, 'Leitung sieht
 reset role;
 \endif
 
+-- ---------------------------------------------------------------------------
+-- Hauptamtliche Begleitung (Sitzung 14.12.)
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Hauptamtliche Begleitung'
+reset role;
+select set_config('request.jwt.claims', '{}', true); -- Testdaten ohne Anmeldung anlegen
+insert into public.veranstaltungen (id, titel, datum, art, leitung_id) values
+  ('e3000000-0000-4000-8000-0000000000b1', 'T: Schon geplant', current_date + 20, 'juki', 'e1000000-0000-4000-8000-000000000004'),
+  ('e3000000-0000-4000-8000-0000000000b2', 'T: Anfrage ohne Begleitung', current_date + 20, 'anfrage', null);
+select test.als('Mia');
+select test.verboten($$select public.hauptamtlich_setzen('e1000000-0000-4000-8000-000000000001')$$, 'Mitglieder legen niemanden als hauptamtlich fest');
+select test.verboten($$update public.personen set ist_hauptamtlich = true where name = 'T Mia'$$, 'Den Schalter „Hauptamtlich“ ändert man nicht direkt');
+reset role;
+select test.als('Leitung');
+select test.verboten($$select public.hauptamtlich_setzen('e1000000-0000-4000-8000-000000000004')$$, 'Hauptamtlich wird nur jemand mit Leitung-Rolle');
+select test.pruefe((select public.hauptamtlich_setzen('e1000000-0000-4000-8000-000000000001')) >= 1, 'Leitung legt die hauptamtliche Person fest');
+select test.pruefe((select begleitung_id from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000b1') = 'e1000000-0000-4000-8000-000000000001',
+  'Schon angelegte kommende Veranstaltung bekommt die Begleitung');
+select test.pruefe((select begleitung_id from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000b2') is null, 'Anfragen bekommen keine Begleitung');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+insert into public.veranstaltungen (id, titel, datum, art, leitung_id) values ('e3000000-0000-4000-8000-0000000000b3', 'T: Neu angelegt', current_date + 25, 'juki', 'e1000000-0000-4000-8000-000000000004');
+select test.pruefe((select begleitung_id from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000b3') = 'e1000000-0000-4000-8000-000000000001',
+  'Neue Veranstaltung bekommt die Begleitung automatisch');
+select test.als('Mia');
+select test.erlaubt($$update public.veranstaltungen set titel = 'T: Neu angelegt (geändert)' where id = 'e3000000-0000-4000-8000-0000000000b3'$$,
+  'Veranstaltungsleitung bearbeitet weiter ihre Veranstaltung');
+select test.verboten($$update public.veranstaltungen set begleitung_id = null where id = 'e3000000-0000-4000-8000-0000000000b3'$$,
+  'Veranstaltungsleitung entfernt die Begleitung nicht');
+reset role;
+select test.als('Leitung');
+select test.verboten($$update public.veranstaltungen set begleitung_id = 'e1000000-0000-4000-8000-000000000004' where id = 'e3000000-0000-4000-8000-0000000000b3'$$,
+  'Begleitung kann nur jemand mit Leitung-Rolle sein');
+select test.erlaubt($$update public.veranstaltungen set begleitung_id = null where id = 'e3000000-0000-4000-8000-0000000000b3'$$, 'Leitung nimmt die Begleitung bei einer Veranstaltung raus');
+reset role;
+select test.als('Chefin');
+select test.pruefe((select public.hauptamtlich_setzen('e1000000-0000-4000-8000-000000000009')) >= 1, 'Wechsel der hauptamtlichen Person');
+select test.pruefe((select begleitung_id from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000b1') = 'e1000000-0000-4000-8000-000000000009'
+  and (select count(*) from public.personen where ist_hauptamtlich) = 1,
+  'Kommende Veranstaltungen wechseln mit, es gibt nur eine hauptamtliche Person');
+select test.pruefe((select public.hauptamtlich_setzen('e1000000-0000-4000-8000-000000000001')) >= 1, 'Zurück zur ersten hauptamtlichen Person');
+select test.erlaubt($$update public.personen set ist_leitung = false where id = 'e1000000-0000-4000-8000-000000000001'$$, 'Leitung-Rolle der hauptamtlichen Person wegnehmen');
+select test.pruefe((select not ist_hauptamtlich from public.personen where id = 'e1000000-0000-4000-8000-000000000001')
+  and (select begleitung_id from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000b1') is null,
+  'Ohne Leitung-Rolle nicht mehr hauptamtlich, kommende Begleitungen werden frei');
+select test.pruefe((select public.hauptamtlich_setzen(null)) = 0, 'Leitung kann „niemand hauptamtlich“ einstellen');
+reset role;
+
 \echo
 do $$
 declare n int; f text;
