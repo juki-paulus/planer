@@ -1,11 +1,12 @@
 # Veröffentlicht die App auf GitHub Pages, sobald etwas auf main gemergt wird.
+# Wird auch vom Ablauf „Probe“ angestoßen, damit eine neue Probe-App unter /planer/probe/ erscheint.
 # Einmalig nötig: Repository → Settings → Pages → Source: „GitHub Actions“.
 name: Veröffentlichen
 
 on:
   push:
     branches: [main]
-  workflow_dispatch: # erlaubt auch einen Start per Knopfdruck unter „Actions“
+  workflow_dispatch: # Start per Knopfdruck unter „Actions“ – und durch den Ablauf „Probe“
 
 permissions:
   contents: read
@@ -31,6 +32,18 @@ jobs:
       - run: npm run build
         env:
           VITE_UMGEBUNG: live # seit „Startklar machen“ (05.12.2026): kein Schild „TEST“ mehr
+      # Die Probe-App (Ablauf „Probe“) liegt fertig gebaut im Zweig „probe-build“ und kommt nach …/planer/probe/.
+      # GitHub Pages kennt nur eine Seite pro Repository – darum wird sie hier jedes Mal mit veröffentlicht.
+      - name: Probe-App dazulegen (falls vorhanden)
+        run: |
+          if git ls-remote --exit-code --heads origin probe-build > /dev/null; then
+            git fetch -q --depth 1 origin probe-build
+            mkdir -p dist/probe
+            git archive FETCH_HEAD | tar -x -C dist/probe
+            echo "Probe-App liegt unter /planer/probe/ ($(git log -1 --format=%s FETCH_HEAD))"
+          else
+            echo "Keine Probe-App vorhanden."
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

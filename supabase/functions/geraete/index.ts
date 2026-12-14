@@ -11,6 +11,7 @@
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import nodemailer from 'npm:nodemailer@6.9.16'
+import { APP_ADRESSE } from '../_shared/app.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 
@@ -43,7 +44,7 @@ const SMTP = {
 const ERLAUBT = ['https://juki-paulus.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173']
 // Adresse der App für den Link in der Mail: trägt „erinnerungen“ ein, sobald die App sie aufruft
 // (Erinnerungen einschalten/testen). Bis dahin die bisherige Adresse.
-const APP_STANDARD = 'https://juki-paulus.github.io/planer/'
+const APP_STANDARD = APP_ADRESSE
 
 class Hinweis extends Error {
   constructor(public status: number, message: string) { super(message) }

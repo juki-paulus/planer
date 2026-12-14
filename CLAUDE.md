@@ -6,6 +6,9 @@ Dieses Repository ist der **JuKi Planer** der Jugendkirche JuKi Paulus. Grundlag
 
 ## Arbeitsweise
 - Jede Änderung in einem eigenen Zweig, als Pull Request mit deutscher Beschreibung (was, warum, wie testen).
+- **Größere Änderungen erst in die Probe-App** (README → „Probe-App“): `git push -f origin HEAD:probe`, Ablauf „Probe“
+  abwarten, Owner testet unter `/planer/probe/`, erst dann Merge. Nur ein Pull Request gleichzeitig in der Probe.
+  Neue Tabellen mit Mail-Adressen oder anderen Kontaktwegen → in `scripts/probe/entschaerfen.sql` ergänzen.
 - Nie direkt auf `main`. Erst nach „Merge“ durch den Owner geht etwas live.
 - Vor dem Pull Request: `npm run build` muss fehlerfrei laufen.
 - Nach jeder Etappe den „Setup-Stand“ im Claude-Projekt aktualisieren.

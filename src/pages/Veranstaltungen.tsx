@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ladePapierkorb } from './Papierkorb'
 import { useAnmeldung } from '../lib/anmeldung'
 import { supabase } from '../lib/supabase'
+import { speicherName } from '../lib/config'
 import {
   SICHTBARKEIT,
   datumLang,
@@ -26,14 +27,14 @@ import {
 // Filter und Ansicht werden auf dem Gerät gemerkt (kann in seltenen Fällen fehlen, z. B. im privaten Modus)
 const merken = (k: string, w: string) => {
   try {
-    localStorage.setItem(`juki.${k}`, w)
+    localStorage.setItem(speicherName(`juki.${k}`), w)
   } catch {
     /* egal */
   }
 }
 const gemerkt = (k: string, standard: string) => {
   try {
-    return localStorage.getItem(`juki.${k}`) ?? standard
+    return localStorage.getItem(speicherName(`juki.${k}`)) ?? standard
   } catch {
     return standard
   }

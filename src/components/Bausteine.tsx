@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { istProbe, istTest } from '../lib/config'
 
 // Farben für die runden Namens-Kreise (aus dem Prototyp)
 const FARBEN = ['#c8104f', '#1f8a5b', '#5c6470', '#3b6fd8', '#b5651d', '#7a4fc4', '#0f7f8c', '#8a6d00', '#2f6b5e', '#a0527a']
@@ -68,6 +69,13 @@ export function useMeldung(): [ReactNode, (text: string) => void] {
 /** Datum kurz: „Mo., 24. Nov.“ */
 export function datumKurz(iso: string): string {
   return new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/** Schild neben dem App-Namen: „PROBE“ in der Probe-App, „TEST“ beim Entwickeln, in der echten App nichts */
+export function UmgebungsSchild() {
+  if (istProbe) return <span className="badge-test badge-probe" title="Kopie der echten Daten zum Ausprobieren">PROBE</span>
+  if (istTest) return <span className="badge-test">TEST</span>
+  return null
 }
 
 /** Kleines JuKi-Paulus-Logo im weißen Kreis (für den Kopfbereich) */

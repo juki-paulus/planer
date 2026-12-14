@@ -13,8 +13,8 @@
 //            vor 0 Uhr des Tages; negativ = danach, z. B. -480 = 8 Uhr am Tag) · u eindeutige Kennung
 //            l Pfad in der App (z. B. veranstaltungen/<id>) · h Adresse der App (nur bekannte)
 
+import { APP_PFAD } from '../_shared/app.ts'
 const ERLAUBT = ['https://juki-paulus.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173']
-const APP_PFAD = '/planer/'
 
 // Zeitzone Deutschland, damit Uhrzeiten auch nach der Zeitumstellung stimmen
 const VTIMEZONE = [

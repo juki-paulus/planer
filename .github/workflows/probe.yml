@@ -1,0 +1,236 @@
+# Baut die Probe-App: eine Kopie der echten App mit echten (entschärften) Daten, in der der Owner eine Änderung
+# VOR dem Merge auf dem Handy ausprobieren kann – ohne dass Mitglieder etwas merken.
+#
+# Ausgelöst, sobald Claude den Stand eines Pull Requests in den Zweig „probe“ schiebt (oder per Knopf unter „Actions“).
+# Ablauf:
+#   1. Probe-Datenbank (Supabase-Projekt „planer-probe“) zurücksetzen und mit dem Stand von main aufbauen
+#   2. Tabellen leeren, Zeitpläne anhalten
+#   3. Daten der echten App kopieren (nur LESEN in der echten App)
+#   4. Entschärfen: keine Push-Anmeldungen, fremde Mail-Adressen → …@probe.invalid, keine Anmeldungen/Geräte
+#   5. Neue Datenbank-Änderungen des Pull Requests einspielen (so sieht man, ob sie mit echten Daten klappen)
+#   6. Zeitpläne wieder anhalten, Adresse der Probe-App eintragen
+#   7. Server-Funktionen in die Probe (ohne Mail-Passwort → die Funktionen verschicken keine Mails)
+#   8. Anmelde-Einstellungen + Mail-Vorlagen der Probe
+#   9. Fotos und Dateien kopieren
+#  10. App bauen (Adresse …/planer/probe/, Name „JuKi Probe“, Schild „PROBE“) → Zweig „probe-build“
+#  11. „Veröffentlichen“ anstoßen: legt die Probe neben die echte App
+#
+# Sicherheit: Die Zugangsschlüssel gelten jeweils nur für EIN Projekt. Schreiben kann dieser Ablauf nur in der Probe
+# (SUPABASE_ACCESS_TOKEN_PROBE); mit dem Schlüssel der echten App wird nur gelesen (Daten + Dateien).
+# Das Protokoll ist öffentlich → es werden nur Anzahlen ausgegeben, Fehlermeldungen ohne Werte.
+#
+# Einmalig nötig (Settings → Secrets and variables → Actions):
+#   SUPABASE_ACCESS_TOKEN_PROBE – Zugangsschlüssel nur für das Projekt „planer-probe“
+#   SUPABASE_DB_PASSWORD_PROBE  – Datenbank-Passwort von „planer-probe“
+#   (zum Lesen der echten Daten: SUPABASE_ACCESS_TOKEN + SUPABASE_DB_PASSWORD_LIVE, wie im Ablauf „Datenbank“)
+name: Probe
+
+on:
+  push:
+    branches: [probe]
+  workflow_dispatch:
+
+permissions:
+  contents: write # fertige Probe-App in den Zweig „probe-build“ legen
+  actions: write # danach „Veröffentlichen“ anstoßen
+
+# Nie zwei Proben gleichzeitig (sie würden sich gegenseitig die Datenbank zurücksetzen)
+concurrency:
+  group: probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe-App bauen (planer-probe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ECHT: etftjzthbpuobyfceuuv # Projekt „planer“ = echte App (nur lesen!)
+      PROBE: '' # Projekt „planer-probe“ (Project ID, nicht geheim) – kommt vom Owner
+      PROBE_ADRESSE: https://juki-paulus.github.io/planer/probe/
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Geheime Werte und Projekte vorhanden?
+        env:
+          T1: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+          T2: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+          T3: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          T4: ${{ secrets.SUPABASE_DB_PASSWORD_LIVE }}
+        run: |
+          fehlt=""
+          [ -n "$T1" ] || fehlt="$fehlt SUPABASE_ACCESS_TOKEN_PROBE"
+          [ -n "$T2" ] || fehlt="$fehlt SUPABASE_DB_PASSWORD_PROBE"
+          [ -n "$T3" ] || fehlt="$fehlt SUPABASE_ACCESS_TOKEN"
+          [ -n "$T4" ] || fehlt="$fehlt SUPABASE_DB_PASSWORD_LIVE"
+          if [ -n "$fehlt" ]; then echo "::error::In den GitHub-Secrets fehlt:$fehlt"; exit 1; fi
+          if [ -z "$PROBE" ]; then echo "::error::Die Project ID von „planer-probe“ ist in probe.yml noch nicht eingetragen."; exit 1; fi
+          # Wichtigste Sicherung: Die Probe darf nie die echte App sein
+          if [ "$PROBE" = "$ECHT" ]; then echo "::error::Probe und echte App sind dasselbe Projekt – Abbruch!"; exit 1; fi
+          # Hilfsfunktion: Fehlermeldungen ohne Werte (z. B. „Key (email)=(…)“) ins öffentliche Protokoll
+          cat > "$RUNNER_TEMP/ohne_werte.sh" <<'EOF'
+          ohne_werte() { sed -E 's/\(([^()]*)\)=\(([^()]*)\)/(\1)=(…)/g; s/"[^"]*@[^"]*"/"…"/g' "$@"; }
+          EOF
+
+      - name: Stand des Pull Requests (Zweig „probe“) holen
+        uses: actions/checkout@v4
+        with:
+          path: pr
+
+      - name: Stand von main holen (= was gerade in der echten App läuft)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pr/package-lock.json
+
+      - name: 1. Probe-Datenbank zurücksetzen (Stand von main)
+        working-directory: main
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+        run: |
+          set -o pipefail
+          . "$RUNNER_TEMP/ohne_werte.sh"
+          supabase link --project-ref "$PROBE"
+          supabase db reset --remote --no-seed --yes 2>&1 | ohne_werte
+
+      - name: 2. Tabellen leeren, Zeitpläne anhalten
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+        run: |
+          set -o pipefail
+          . "$RUNNER_TEMP/ohne_werte.sh"
+          PROBE_DB=$(node pr/scripts/probe/projekt.mjs verbindung "$PROBE")
+          echo "PROBE_DB=$PROBE_DB" >> "$GITHUB_ENV"
+          psql "$PROBE_DB" -q -v VERBOSITY=terse -f pr/scripts/probe/leeren.sql 2>&1 | ohne_werte
+
+      - name: 3. Daten der echten App kopieren (dort wird nur gelesen)
+        working-directory: pr
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ECHT_PASSWORT: ${{ secrets.SUPABASE_DB_PASSWORD_LIVE }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+        run: |
+          . "$RUNNER_TEMP/ohne_werte.sh"
+          umask 077
+          daten="$RUNNER_TEMP/daten.sql"
+          # Nicht kopiert: Schlüssel der echten App (app_schluessel), Push-Anmeldungen (push_abos),
+          # Geräte/Anmeldungen (privat.anmeldungen, auth.sessions …), Anmelde-Codes und Protokolle
+          if ! supabase db dump --remote="$ECHT" -p "$ECHT_PASSWORT" --data-only --use-copy \
+              -s public,privat,auth \
+              -x public.app_schluessel,public.push_abos,privat.anmeldungen \
+              -x auth.sessions,auth.refresh_tokens,auth.mfa_amr_claims,auth.mfa_challenges,auth.mfa_factors \
+              -x auth.one_time_tokens,auth.flow_state,auth.audit_log_entries \
+              -f "$daten" > "$RUNNER_TEMP/dump.log" 2>&1; then
+            echo "::error::Daten der echten App konnten nicht gelesen werden:"
+            tail -5 "$RUNNER_TEMP/dump.log" | ohne_werte
+            exit 1
+          fi
+          if ! psql "$PROBE_DB" -q -v ON_ERROR_STOP=1 -v VERBOSITY=terse --single-transaction -f "$daten" \
+              > /dev/null 2> "$RUNNER_TEMP/laden.log"; then
+            echo "::error::Daten ließen sich nicht in die Probe laden:"
+            grep -E "ERROR|FEHLER" "$RUNNER_TEMP/laden.log" | head -3 | ohne_werte
+            rm -f "$daten"
+            exit 1
+          fi
+          rm -f "$daten"
+          echo "Daten kopiert."
+
+      - name: 4. Probe entschärfen (Push, Mail-Adressen, Anmeldungen)
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+        run: |
+          set -o pipefail
+          . "$RUNNER_TEMP/ohne_werte.sh"
+          psql "$PROBE_DB" -q -v VERBOSITY=terse -f pr/scripts/probe/entschaerfen.sql 2>&1 | ohne_werte
+          echo "Entschärft."
+
+      - name: 5. Neue Datenbank-Änderungen des Pull Requests einspielen
+        working-directory: pr
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+        run: |
+          set -o pipefail
+          . "$RUNNER_TEMP/ohne_werte.sh"
+          supabase link --project-ref "$PROBE"
+          supabase db push --remote --dry-run 2>&1 | ohne_werte
+          supabase db push --remote --yes 2>&1 | ohne_werte
+
+      - name: 6. Zeitpläne anhalten, Adresse der Probe eintragen
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_PROBE }}
+        run: |
+          set -o pipefail
+          . "$RUNNER_TEMP/ohne_werte.sh"
+          psql "$PROBE_DB" -v VERBOSITY=terse -f pr/scripts/probe/abschluss.sql 2>&1 | ohne_werte
+
+      - name: 7. Server-Funktionen in die Probe
+        working-directory: pr
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+        run: |
+          # Links in Benachrichtigungen und Mails der Probe zeigen auf die Probe-App
+          sed -i "s#^export const APP_PFAD = '/planer/'\$#export const APP_PFAD = '/planer/probe/'#" supabase/functions/_shared/app.ts
+          grep -q "^export const APP_PFAD = '/planer/probe/'" supabase/functions/_shared/app.ts \
+            || { echo "::error::APP_PFAD in supabase/functions/_shared/app.ts nicht gefunden"; exit 1; }
+          supabase functions deploy --use-api --yes
+          git checkout -- supabase/functions/_shared/app.ts
+
+      - name: 8. Anmelde-Einstellungen und Mail-Vorlagen der Probe
+        working-directory: pr
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+        run: PROJEKT="$PROBE" APP_URL="$PROBE_ADRESSE" node scripts/auth-einstellungen.mjs
+
+      - name: 9. Fotos und Dateien kopieren
+        env:
+          TOKEN_ECHT: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN_PROBE: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+        run: node pr/scripts/probe/projekt.mjs dateien "$ECHT" "$PROBE"
+
+      - name: 10. Probe-App bauen
+        working-directory: pr
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN_PROBE }}
+        run: |
+          npm ci
+          schluessel=$(node scripts/probe/projekt.mjs oeffentlich "$PROBE")
+          case "$schluessel" in sb_secret_*|*service_role*) echo "::error::Falscher Schlüssel"; exit 1;; esac
+          VITE_SUPABASE_URL="https://$PROBE.supabase.co" VITE_SUPABASE_PUBLISHABLE_KEY="$schluessel" \
+            VITE_UMGEBUNG=probe BASE_PATH=/planer/probe/ npm run build
+
+      - name: 11. Fertige Probe-App in den Zweig „probe-build“ legen
+        working-directory: pr/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b probe-build
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Probe-App aus ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" probe-build
+
+      - name: 12. „Veröffentlichen“ anstoßen (echte App + Probe)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run veroeffentlichen.yml --ref main -R "$GITHUB_REPOSITORY"
+          {
+            echo "### Probe-App wird veröffentlicht"
+            echo "Stand: \`${GITHUB_SHA::7}\` (Zweig probe). In 2–3 Minuten unter $PROBE_ADRESSE"
+            echo "Auf dem Handy: App öffnen → „Neue Version verfügbar“ antippen bzw. Seite neu laden."
+          } >> "$GITHUB_STEP_SUMMARY"

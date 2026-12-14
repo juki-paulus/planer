@@ -2,6 +2,7 @@
 // Gemeinsam genutzt von den Funktionen „gaeste“ und „erinnerungen“.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { einzeilig, mailEingerichtet, mailSenden } from './postausgang.ts'
+import { APP_ADRESSE } from './app.ts'
 
 /** Fehler mit einer Meldung, die man der Person zeigen kann */
 export class GemeindeFehler extends Error {
@@ -12,7 +13,7 @@ export class GemeindeFehler extends Error {
 
 // Ohne 0/O und 1/I, damit man den Code gut abtippen kann. 32 Zeichen → 12 Stellen = 60 Bit Zufall.
 const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const APP_STANDARD = 'https://juki-paulus.github.io/planer/'
+const APP_STANDARD = APP_ADRESSE
 
 export function neuerCode(): string {
   const zufall = crypto.getRandomValues(new Uint8Array(12))

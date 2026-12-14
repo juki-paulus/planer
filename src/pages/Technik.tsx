@@ -7,10 +7,11 @@ import { TechnikKalender } from '../components/TechnikKalender'
 import { useMeldung } from '../components/Bausteine'
 import { useAnmeldung } from '../lib/anmeldung'
 import { heute, useBestand, useDaten, type Veranstaltung } from '../lib/daten'
+import { speicherName } from '../lib/config'
 
 const gemerkt = () => {
   try {
-    const w = localStorage.getItem('juki.technik')
+    const w = localStorage.getItem(speicherName('juki.technik'))
     return w === 'bestand' || w === 'kalender' ? w : 'anfragen'
   } catch {
     return 'anfragen'
@@ -91,7 +92,7 @@ export function Technik() {
               onClick={() => {
                 setAnsicht(k)
                 try {
-                  localStorage.setItem('juki.technik', k)
+                  localStorage.setItem(speicherName('juki.technik'), k)
                 } catch {
                   /* egal */
                 }
