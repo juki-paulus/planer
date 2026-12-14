@@ -91,7 +91,7 @@ Zusätzlich prüft die Datenbank selbst (egal, was die App schickt):
 - Dateien sind nur Links mit `https://`. Am Konzept hängende Links sieht man in allen Aufführungen.
 
 ## Login & Leute (Etappe 3a)
-- Anmeldung nur per **6-stelligem Code** aus der Mail (Vorlage `templates/code.html`), kein Passwort.
+- Anmeldung nur per **8-stelligem Code** (24 Stunden gültig) aus der Mail (Vorlage `templates/code.html`), kein Passwort.
 - Eingeladen wird in der App unter **Mitglieder** (nur Leitung; bis 30.11. hieß die Seite „Leute“). Die Server-Funktion `functions/leute` legt dabei das
   Anmelde-Konto an und schickt die Einladungsmail (`templates/einladung.html`). Entfernen sperrt das Konto.
 - Mail-Vorlagen und Anmelde-Einstellungen trägt der Ablauf nach dem Merge selbst ein (`scripts/auth-einstellungen.mjs`).

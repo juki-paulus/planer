@@ -65,7 +65,7 @@ async function anmelden(email) {
   const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
   const mail = await warteAufMail(email, 'Code', vorher, error ? 3 : 15)
   if (!mail) return { c, sitzung: null, mail: null, fehler: error?.message ?? 'keine Mail angekommen' }
-  const code = mail.Subject.match(/\d{6}/)?.[0]
+  const code = mail.Subject.match(/\d{6,10}/)?.[0]
   const v = await c.auth.verifyOtp({ email, token: code, type: 'email' })
   return { c, sitzung: v.data.session, mail, fehler: v.error?.message }
 }
@@ -122,7 +122,7 @@ await admin.from('personen_emails').insert({ person_id: leitungPerson.data.id, e
 
 console.log('— Anmelden per Code')
 const leitung = await anmelden(LEITUNG)
-pruefe(!!leitung.sitzung, 'Leitung meldet sich mit dem 6-stelligen Code aus der Mail an', leitung.fehler)
+pruefe(!!leitung.sitzung, 'Leitung meldet sich mit dem 8-stelligen Code aus der Mail an', leitung.fehler)
 if (!leitung.sitzung) {
   await postfachZeigen()
   console.error('Ohne Anmeldung der Leitung sind die weiteren Prüfungen sinnlos. Abbruch.')
