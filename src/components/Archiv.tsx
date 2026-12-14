@@ -188,6 +188,9 @@ export function NochmalSheet({
       p_ort: ort,
       p_leitung_id: leitung || ich.id,
     })
+    // Beginn mitnehmen (darf, wer die neue Aufführung verwaltet)
+    if (!error && data && v.beginn && (ich.istLeitung || (leitung || ich.id) === ich.id))
+      await supabase.from('veranstaltungen').update({ beginn: v.beginn }).eq('id', String(data))
     setLaeuft(false)
     if (error || !data) return setFehler(fehlerText(error))
     schliessen()

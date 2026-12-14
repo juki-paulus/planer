@@ -142,10 +142,11 @@ export function useKalender(eintrag: KalenderEintrag | null, klein = false): { k
 
 /** Veranstaltung als Kalender-Eintrag: von der ersten bis eine Stunde nach der letzten Zeitplan-Zeit */
 export function veranstaltungEintrag(
-  v: { id: string; titel: string; datum: string; ort: string | null },
+  v: { id: string; titel: string; datum: string; ort: string | null; beginn?: string | null },
   zeitplan: { uhrzeit: string; was: string }[],
 ): KalenderEintrag {
-  const zeiten = zeitplan.map((z) => z.uhrzeit).sort()
+  // Frühester Zeitpunkt aus Zeitplan und Beginn (wer aufbaut, soll früher da sein)
+  const zeiten = [...zeitplan.map((z) => z.uhrzeit), ...(v.beginn ? [v.beginn] : [])].sort()
   const von = zeiten[0] ?? null
   const letzte = zeiten[zeiten.length - 1]
   const bis = letzte && letzte > von! ? `${String(Math.min(Number(letzte.slice(0, 2)) + 1, 23)).padStart(2, '0')}${letzte.slice(2)}` : null
@@ -156,7 +157,7 @@ export function veranstaltungEintrag(
     von,
     bis,
     ort: v.ort,
-    text: zeitplan.length ? zeitplan.map((z) => `${z.uhrzeit} ${z.was}`).join('\n') : null,
+    text: zeitplan.length ? zeitplan.map((z) => `${z.uhrzeit} ${z.was}`).join('\n') : v.beginn ? `Beginn ${v.beginn} Uhr` : null,
     pfad: `veranstaltungen/${v.id}`,
   }
 }

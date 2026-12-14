@@ -106,7 +106,7 @@ export function VeranstaltungDetail() {
     await laden()
   }
 
-  const sub = [datumKurzJahr(v.datum), abstandText(v.datum), v.leitungId ? `Leitung: ${personName(daten, v.leitungId)}` : 'ohne Leitung', v.begleitungId ? `Begleitung: ${personName(daten, v.begleitungId)}` : '', vorbei ? 'Archiv' : '', v.sichtbarkeit !== 'alle' ? SICHTBARKEIT[v.sichtbarkeit] : '']
+  const sub = [datumKurzJahr(v.datum) + (v.beginn ? `, ${v.beginn} Uhr` : ''), abstandText(v.datum), v.leitungId ? `Leitung: ${personName(daten, v.leitungId)}` : 'ohne Leitung', v.begleitungId ? `Begleitung: ${personName(daten, v.begleitungId)}` : '', vorbei ? 'Archiv' : '', v.sichtbarkeit !== 'alle' ? SICHTBARKEIT[v.sichtbarkeit] : '']
     .filter(Boolean)
     .join(' · ')
 
@@ -630,6 +630,7 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
   const navigate = useNavigate()
   const [titel, setTitel] = useState('')
   const [datum, setDatum] = useState('')
+  const [beginn, setBeginn] = useState('')
   const [sicht, setSicht] = useState<Sichtbarkeit>('alle')
   const [leitung, setLeitung] = useState('')
   const [begleitung, setBegleitung] = useState('')
@@ -642,6 +643,7 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
     if (!offen) return
     setTitel(v.titel)
     setDatum(v.datum)
+    setBeginn(v.beginn ?? '')
     setSicht(v.sichtbarkeit)
     setLeitung(v.leitungId ?? '')
     setBegleitung(v.begleitungId ?? '')
@@ -669,6 +671,7 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
     const aenderung: Record<string, unknown> = {}
     if (titel.trim() !== v.titel) aenderung.titel = titel.trim()
     if (sicht !== v.sichtbarkeit) aenderung.sichtbarkeit = sicht
+    if ((beginn || null) !== v.beginn) aenderung.beginn = beginn || null
     if (ich.istLeitung && (begleitung || null) !== v.begleitungId) aenderung.begleitung_id = begleitung || null
     if (leitung && leitung !== v.leitungId) aenderung.leitung_id = leitung
     if (Object.keys(aenderung).length) {
@@ -716,6 +719,12 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
             <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} />
           </label>
           <label>
+            Beginn (freiwillig)
+            <input type="time" value={beginn} onChange={(e) => setBeginn(e.target.value)} />
+          </label>
+        </div>
+        <div className="two">
+          <label>
             Sichtbar für
             <select value={sicht} onChange={(e) => setSicht(e.target.value as Sichtbarkeit)}>
               {(Object.keys(SICHTBARKEIT) as Sichtbarkeit[])
@@ -727,21 +736,21 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
                 ))}
             </select>
           </label>
+          <label>
+            Leitung
+            <select value={leitung} onChange={(e) => setLeitung(e.target.value)}>
+              {!leitung && <option value="">niemand</option>}
+              {[...d.personen.values()]
+                .filter((p) => !p.entfernt || p.id === v.leitungId)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.id === ich.id ? ' (du)' : ''}
+                  </option>
+                ))}
+            </select>
+          </label>
         </div>
-        <label>
-          Leitung
-          <select value={leitung} onChange={(e) => setLeitung(e.target.value)}>
-            {!leitung && <option value="">niemand</option>}
-            {[...d.personen.values()]
-              .filter((p) => !p.entfernt || p.id === v.leitungId)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.id === ich.id ? ' (du)' : ''}
-                </option>
-              ))}
-          </select>
-        </label>
         {v.leitungId === ich.id && leitung !== ich.id && !ich.istLeitung && (
           <p className="meta" style={{ display: 'block', margin: 0 }}>
             Danach kannst du hier keine Aufgaben mehr verteilen. {personName(d, leitung)} übernimmt und bekommt die Hinweise.
@@ -812,7 +821,8 @@ function BearbeitenSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & 
   )
 }
 
-function NeueAufgabeSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps & { ich: IchKurz }) {
+/** Neue Aufgabe – bei einer Veranstaltung oder (v leer) als allgemeine Aufgabe */
+export function NeueAufgabeSheet({ offen, v, d, ich, schliessen, fertig }: Omit<SheetProps, 'v'> & { v: Veranstaltung | null; ich: IchKurz }) {
   const [titel, setTitel] = useState('')
   const [person, setPerson] = useState('')
   const [faellig, setFaellig] = useState('')
@@ -824,7 +834,7 @@ function NeueAufgabeSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps &
     setTitel('')
     setPerson('')
     const vorschlag = plusTage(heute(), 7)
-    setFaellig(vorschlag < v.datum ? vorschlag : v.datum < heute() ? heute() : v.datum)
+    setFaellig(!v || vorschlag < v.datum ? vorschlag : v.datum < heute() ? heute() : v.datum)
     setFehler('')
   }, [offen]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -835,7 +845,7 @@ function NeueAufgabeSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps &
     setLaeuft(true)
     const { error } = await supabase
       .from('aufgaben')
-      .insert({ veranstaltung_id: v.id, titel: titel.trim(), person_id: person || null, faellig_am: faellig })
+      .insert({ veranstaltung_id: v?.id ?? null, titel: titel.trim(), person_id: person || null, faellig_am: faellig })
     setLaeuft(false)
     if (error) return setFehler(fehlerText(error))
     if (nochEine) {
@@ -849,7 +859,7 @@ function NeueAufgabeSheet({ offen, v, d, ich, schliessen, fertig }: SheetProps &
   }
 
   return (
-    <Sheet titel="Neue Aufgabe" offen={offen} schliessen={schliessen}>
+    <Sheet titel={v ? 'Neue Aufgabe' : 'Neue allgemeine Aufgabe'} offen={offen} schliessen={schliessen}>
       <form className="form" style={{ padding: '8px 0 0' }} onSubmit={(e) => void speichern(e)} noValidate>
         <label>
           Was ist zu tun?

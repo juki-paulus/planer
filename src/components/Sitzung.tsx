@@ -10,22 +10,24 @@ export function Sitzung({
   ich,
   geaendert,
 }: {
-  v: Veranstaltung
+  /** leer = allgemeine Aufgaben (ohne Veranstaltung) */
+  v: Veranstaltung | null
   d: Daten
   ich: IchKurz
   geaendert: (text: string) => Promise<void>
 }) {
-  const offen = d.aufgaben.filter((a) => a.veranstaltungId === v.id && !a.erledigtAm)
+  const vid = v?.id ?? null
+  const offen = d.aufgaben.filter((a) => a.veranstaltungId === vid && !a.erledigtAm)
   const leute = [...d.personen.values()].filter((p) => !p.entfernt)
   // „Ich wirke mit“: wen die Leitung beim Verteilen ansprechen kann
-  const mw = d.mitwirkende.filter((m) => m.veranstaltungId === v.id).map((m) => m.personId)
+  const mw = v ? d.mitwirkende.filter((m) => m.veranstaltungId === v.id).map((m) => m.personId) : []
   const name = (id: string) => d.personen.get(id)?.name ?? 'Ehemaliges Mitglied'
   const wirkenMit = mw.map(name)
-  const nochOhne = mw.filter((id) => !d.aufgaben.some((a) => a.veranstaltungId === v.id && a.personId === id)).map(name)
+  const nochOhne = mw.filter((id) => !d.aufgaben.some((a) => a.veranstaltungId === vid && a.personId === id)).map(name)
   const [titel, setTitel] = useState('')
   const [person, setPerson] = useState('')
   const vorschlag = plusTage(heute(), 7)
-  const [faellig, setFaellig] = useState(vorschlag < v.datum ? vorschlag : v.datum < heute() ? heute() : v.datum)
+  const [faellig, setFaellig] = useState(!v || vorschlag < v.datum ? vorschlag : v.datum < heute() ? heute() : v.datum)
   const [fehler, setFehler] = useState('')
   const [laeuft, setLaeuft] = useState(false)
 
@@ -39,7 +41,7 @@ export function Sitzung({
     if (!titel.trim()) return setFehler('Schreib zuerst, was zu tun ist.')
     if (!faellig) return setFehler('Bitte eine Deadline eintragen.')
     setLaeuft(true)
-    const { error } = await supabase.from('aufgaben').insert({ veranstaltung_id: v.id, titel: titel.trim(), person_id: person || null, faellig_am: faellig })
+    const { error } = await supabase.from('aufgaben').insert({ veranstaltung_id: vid, titel: titel.trim(), person_id: person || null, faellig_am: faellig })
     setLaeuft(false)
     if (error) return setFehler(fehlerText(error))
     setTitel('')

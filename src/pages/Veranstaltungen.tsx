@@ -147,6 +147,8 @@ export function Veranstaltungen() {
           <Kalender d={daten} monat={monat} setMonat={setMonat} tag={tag} setTag={setTag} />
         )}
 
+        {daten && ansicht !== 'kalender' && <AllgemeineKarte d={daten} ichId={ich.id} />}
+
         {daten && ansicht !== 'kalender' && aktiv && (
           <>
             <div className="chips" role="toolbar" aria-label="Filter">
@@ -198,6 +200,25 @@ export function Veranstaltungen() {
       <AnfrageSheet offen={anfrage} vorschlagDatum={tag && tag >= heute() ? tag : null} schliessen={() => setAnfrage(false)} />
       {meldung}
     </>
+  )
+}
+
+/** Einstieg zu den allgemeinen Aufgaben (ohne Veranstaltung) */
+function AllgemeineKarte({ d, ichId }: { d: Daten; ichId: string }) {
+  const offen = d.aufgaben.filter((a) => !a.veranstaltungId && !a.erledigtAm)
+  const frei = offen.filter((a) => !a.personId).length
+  const meine = offen.filter((a) => a.personId === ichId).length
+  return (
+    <Link className="card ev" to="/aufgaben" style={{ marginBottom: 14 }}>
+      <span className="grow">
+        <span className="t">Allgemeine Aufgaben</span>
+        <span className="meta">
+          <span>{offen.length ? `${offen.length} offen` : 'Gerade nichts offen'}</span>
+          {frei > 0 && <span className="chip org">{frei} sucht noch jemanden</span>}
+          {meine > 0 && <span className="chip acc">{meine} für dich</span>}
+        </span>
+      </span>
+    </Link>
   )
 }
 
@@ -345,6 +366,7 @@ function AnlegenSheet({
   const [vorlagen, setVorlagen] = useState<Vorlage[]>([])
   const [titel, setTitel] = useState('')
   const [datum, setDatum] = useState('')
+  const [beginn, setBeginn] = useState('')
   const [vorlage, setVorlage] = useState('')
   const [ort, setOrt] = useState('Pauluskirche')
   const [sicht, setSicht] = useState<Sichtbarkeit>('alle')
@@ -357,6 +379,7 @@ function AnlegenSheet({
     if (!offen || !ich) return
     setTitel('')
     setDatum(vorschlagDatum ?? plusTage(heute(), 42))
+    setBeginn('')
     setOrt('Pauluskirche')
     setSicht('alle')
     setLeitung(ich.id)
@@ -384,6 +407,7 @@ function AnlegenSheet({
       p_sichtbarkeit: sicht,
       p_leitung_id: leitung || ich.id,
       p_eingeladene: sicht === 'eingeladene' ? eingeladen : [],
+      p_beginn: beginn || null,
     })
     setLaeuft(false)
     if (error || !data) return setFehler(fehlerText(error))
@@ -405,17 +429,24 @@ function AnlegenSheet({
             <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} />
           </label>
           <label>
-            Vorlage
-            <select value={vorlage} onChange={(e) => setVorlage(e.target.value)}>
-              {vorlagen.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-              <option value="">Ohne Vorlage</option>
-            </select>
+            Beginn (freiwillig)
+            <input type="time" value={beginn} onChange={(e) => setBeginn(e.target.value)} aria-describedby="beginn-hinweis" />
           </label>
         </div>
+        <p className="meta" id="beginn-hinweis" style={{ display: 'block', margin: 0 }}>
+          Ohne Uhrzeit gilt die Veranstaltung als ganztägig.
+        </p>
+        <label>
+          Vorlage
+          <select value={vorlage} onChange={(e) => setVorlage(e.target.value)}>
+            {vorlagen.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+            <option value="">Ohne Vorlage</option>
+          </select>
+        </label>
         <p className="meta" style={{ display: 'block', margin: 0 }}>
           {gewaehlt?.aufgaben.length
             ? `${gewaehlt.aufgaben.length} Aufgaben werden automatisch angelegt: ${gewaehlt.aufgaben.map((a) => a.titel).join(', ')}.`
