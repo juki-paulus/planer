@@ -81,6 +81,10 @@ Zusätzlich prüft die Datenbank selbst (egal, was die App schickt):
 - Hauptamtliche Begleitung (`hauptamtlich_setzen`, nur Leitung): höchstens eine Person mit Leitung-Rolle. Sie wird bei
   jeder neuen Veranstaltung außer Anfragen als `begleitung_id` eingetragen (bei der Auswahl auch bei allen kommenden) und
   bekommt dieselben Hinweise wie die Veranstaltungsleitung. Begleitung ändern nur die Leitung; ohne Leitung-Rolle fällt sie weg.
+- Allgemeine Aufgaben (`aufgaben.veranstaltung_id` leer): sehen alle Mitglieder (keine Gemeinden), anlegen/verteilen/löschen nur
+  die Leitung (`privat.aufgabe_sehen` / `privat.aufgabe_verwalten`), keine Gemeinde als Zuständige. `erstellt_von` setzt die
+  Datenbank. Überfällig-Push an `erstellt_von` + hauptamtliche Person.
+- Beginn einer Veranstaltung (`veranstaltungen.beginn`): freiwillig, ändern wie die anderen Angaben (Verwaltende).
 - „Ich wirke mit“ (`mitwirkende`): nur sich selbst, nur bei kommenden Veranstaltungen, die man sieht, nicht bei Anfragen.
   Austragen: man selbst oder Verwaltende.
 - Gesperrte Gemeinden sehen nichts mehr; ausgeladene Gemeinden verlieren ihre offenen Aufgaben.

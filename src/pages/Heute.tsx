@@ -111,7 +111,11 @@ export function Heute() {
       termine: daten!.termine.filter((t) => t.veranstaltungId === v.id && t.datum >= h && t.personen.includes(ich.id)),
     }))
     .filter((g) => g.aufgaben.length || g.vorOrt || g.hilft || g.termine.length)
-  const anzahl = gruppen.reduce((n, g) => n + g.aufgaben.length, 0)
+  // Allgemeine Aufgaben (ohne Veranstaltung), die ich habe oder bei denen ich mithelfe
+  const allgemein = (daten?.aufgaben ?? []).filter(
+    (a) => !a.veranstaltungId && !a.erledigtAm && (a.personId === ich.id || (daten!.aufgabeHelfende.get(a.id) ?? []).includes(ich.id)),
+  )
+  const anzahl = gruppen.reduce((n, g) => n + g.aufgaben.length, 0) + allgemein.length
 
   const ausfuehren = (p: Promise<Ergebnis>) =>
     void p.then(async (r) => {
@@ -170,13 +174,26 @@ export function Heute() {
         )}
 
         {!daten && !fehler && <div className="card empty">Wird geladen …</div>}
-        {daten && !gruppen.length && (
+        {daten && !gruppen.length && !allgemein.length && (
           <>
             <h3>Meine Aufgaben</h3>
             <div className="card empty">
               Du hast gerade nichts übernommen. Unter <Link to="/veranstaltungen">Veranstaltungen</Link> suchen Aufgaben noch jemanden.
             </div>
           </>
+        )}
+        {daten && allgemein.length > 0 && (
+          <div>
+            <Link className="ehead" to="/aufgaben">
+              <span className="t">Allgemeine Aufgaben</span>
+              <span className="meta">ohne Veranstaltung</span>
+            </Link>
+            <div className="card">
+              {allgemein.map((a) => (
+                <AufgabeZeile key={a.id} a={a} d={daten} ich={ich} oeffnen={(x) => setAufgabeId(x.id)} ausfuehren={ausfuehren} />
+              ))}
+            </div>
+          </div>
         )}
         {daten &&
           gruppen.map((g) => (

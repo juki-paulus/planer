@@ -146,6 +146,9 @@ async function anEmpfaenger(admin: SupabaseClient, spalte: 'person_id' | 'gemein
 }
 
 /** Nur einmal pro Erinnerung: gibt die Personen zurück, die diese Erinnerung noch nicht bekommen haben */
+/** Wohin führt das Antippen? Aufgaben einer Veranstaltung → Veranstaltung, allgemeine Aufgaben → Seite „Allgemeine Aufgaben“ */
+const aufgabeUrl = (veranstaltungId: string | null) => (veranstaltungId ? `veranstaltungen/${veranstaltungId}` : 'aufgaben')
+
 async function nochNicht(admin: SupabaseClient, art: string, bezug: string, personen: string[]): Promise<string[]> {
   if (!personen.length) return []
   const { data, error } = await admin
@@ -183,7 +186,7 @@ async function kommentarMelden(admin: SupabaseClient, kommentarId: string) {
 
   const { data: a } = await admin
     .from('aufgaben')
-    .select('id, titel, person_id, gemeinde_id, veranstaltung_id, veranstaltungen(titel, datum, leitung_id, begleitung_id)')
+    .select('id, titel, person_id, gemeinde_id, veranstaltung_id, erstellt_von, veranstaltungen(titel, datum, leitung_id, begleitung_id)')
     .eq('id', k.aufgabe_id)
     .single()
   if (!a) return erg
@@ -192,10 +195,13 @@ async function kommentarMelden(admin: SupabaseClient, kommentarId: string) {
     datum: string
     leitung_id: string | null
     begleitung_id: string | null
-  }
+  } | null
+  // Allgemeine Aufgabe (ohne Veranstaltung): statt Leitung/Begleitung die Person, die angelegt hat, und die hauptamtliche Person
+  const { data: haupt } = v ? { data: null } : await admin.from('personen').select('id').eq('ist_hauptamtlich', true).is('entfernt_am', null).maybeSingle()
+  const aufsicht = v ? [v.leitung_id, v.begleitung_id] : [a.erstellt_von, haupt?.id ?? null]
 
   const { data: frueher } = await admin.from('kommentare').select('person_id, gemeinde_id').eq('aufgabe_id', a.id).neq('id', k.id)
-  const personen = new Set<string>([v.leitung_id, v.begleitung_id, a.person_id, ...(frueher ?? []).map((x) => x.person_id)].filter((x): x is string => !!x))
+  const personen = new Set<string>([...aufsicht, a.person_id, ...(frueher ?? []).map((x) => x.person_id)].filter((x): x is string => !!x))
   const gemeinden = new Set<string>([a.gemeinde_id, ...(frueher ?? []).map((x) => x.gemeinde_id)].filter((x): x is string => !!x))
   if (k.person_id) personen.delete(k.person_id)
   if (k.gemeinde_id) gemeinden.delete(k.gemeinde_id)
@@ -216,12 +222,12 @@ async function kommentarMelden(admin: SupabaseClient, kommentarId: string) {
 
   const wer = einzeilig(autor?.name ?? 'Jemand')
   const kurz = einzeilig(k.text).length > 140 ? `${einzeilig(k.text).slice(0, 140)} …` : einzeilig(k.text)
-  const n: Nachricht = { titel: `Neuer Kommentar: ${a.titel}`, text: `${wer}: ${kurz}`, url: `veranstaltungen/${a.veranstaltung_id}`, tag: `kommentar-${a.id}` }
+  const n: Nachricht = { titel: `Neuer Kommentar: ${a.titel}`, text: `${wer}: ${kurz}`, url: aufgabeUrl(a.veranstaltung_id), tag: `kommentar-${a.id}` }
   await anPersonen(admin, (aktiv ?? []).map((p) => p.id), n, erg)
   await anGemeinden(admin, gem.map((g) => g.id), n, erg)
 
   // Gemeinden zusätzlich per Mail („man weiß nicht, wo sie den Zugang haben“)
-  if (gem.length && mailEingerichtet()) {
+  if (gem.length && v && mailEingerichtet()) {
     const { data: kontakte } = await admin.from('gemeinde_kontakte').select('gemeinde_id, email').in('gemeinde_id', gem.map((g) => g.id))
     const { data: app } = await admin.from('app_schluessel').select('wert').eq('name', 'app_url').maybeSingle()
     const link = `${(app?.wert ?? KONTAKT).replace(/\/?$/, '/')}veranstaltungen/${a.veranstaltung_id}`
@@ -452,31 +458,32 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
   const erg: Ergebnis = { gesendet: 0, fehlgeschlagen: 0, ohneGeraet: 0 }
   const zaehler = { in3: 0, heute: 0, ueberfaellig: 0, kein_techniker: 0, nm_heute: 0, nm_morgen: 0, termin_heute: 0, termin_morgen: 0, aufgeraeumt: 0 }
 
-  const { data: personen } = await admin.from('personen').select('id, name, ist_technik, entfernt_am')
+  const { data: personen } = await admin.from('personen').select('id, name, ist_technik, ist_hauptamtlich, entfernt_am')
   const aktiv = new Map((personen ?? []).filter((p) => !p.entfernt_am).map((p) => [p.id, p]))
+  const hauptamtlich = [...aktiv.values()].find((p) => p.ist_hauptamtlich)?.id ?? null
 
   // Nachmittags: nur nochmal an alles erinnern, was heute oder morgen fällig ist
   if (durchgang === 'nachmittags') {
     const morgen = plusTage(heute, 1)
     const { data: bald, error } = await admin
       .from('aufgaben')
-      .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen!inner(titel)')
-      .is('veranstaltungen.geloescht_am', null) // Papierkorb: keine Erinnerungen
+      .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen(titel, geloescht_am)')
       .is('erledigt_am', null)
       .not('person_id', 'is', null)
       .in('faellig_am', [heute, morgen])
     if (error) throw error
     for (const a of bald ?? []) {
       if (!aktiv.has(a.person_id)) continue
-      const v = (Array.isArray(a.veranstaltungen) ? a.veranstaltungen[0] : a.veranstaltungen) as { titel: string } | null
+      const v = (Array.isArray(a.veranstaltungen) ? a.veranstaltungen[0] : a.veranstaltungen) as { titel: string; geloescht_am: string | null } | null
+      if (v?.geloescht_am) continue // Papierkorb: keine Erinnerungen
       const art = a.faellig_am === heute ? 'nm_heute' : 'nm_morgen'
       const an = await nochNicht(admin, art, a.id, [a.person_id])
       if (!an.length) continue
       zaehler[art]++
       await anPersonen(admin, an, {
         titel: art === 'nm_heute' ? 'Nicht vergessen: heute fällig' : 'Nicht vergessen: morgen fällig',
-        text: `${a.titel} · ${v?.titel ?? ''}`,
-        url: `veranstaltungen/${a.veranstaltung_id}`,
+        text: `${a.titel} · ${v?.titel ?? 'Allgemeine Aufgabe'}`,
+        url: aufgabeUrl(a.veranstaltung_id),
         tag: `aufgabe-${a.id}`,
       }, erg)
     }
@@ -487,8 +494,7 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
   // 1. Eigene Aufgaben: 3 Tage vorher und am Fälligkeitstag
   const { data: aufgaben, error } = await admin
     .from('aufgaben')
-    .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen!inner(titel, datum, leitung_id, begleitung_id)')
-    .is('veranstaltungen.geloescht_am', null) // Papierkorb: keine Erinnerungen
+    .select('id, titel, person_id, faellig_am, veranstaltung_id, erstellt_von, veranstaltungen(titel, datum, leitung_id, begleitung_id, geloescht_am)')
     .is('erledigt_am', null)
     .not('person_id', 'is', null)
     .lte('faellig_am', in3)
@@ -500,8 +506,10 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
       datum: string
       leitung_id: string | null
       begleitung_id: string | null
-    }
-    const url = `veranstaltungen/${a.veranstaltung_id}`
+      geloescht_am: string | null
+    } | null
+    if (v?.geloescht_am) continue // Papierkorb: keine Erinnerungen
+    const url = aufgabeUrl(a.veranstaltung_id)
     // „in3“ auch für Aufgaben, die erst kurzfristig angelegt wurden (fällig in 1–3 Tagen), oder wenn ein Lauf ausfiel
     if (a.faellig_am > heute || a.faellig_am === heute) {
       const art = a.faellig_am === heute ? 'heute' : 'in3'
@@ -511,14 +519,15 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
         zaehler[art]++
         await anPersonen(admin, an, {
           titel: art === 'heute' ? 'Heute fällig' : tage === 1 ? 'Morgen fällig' : `In ${tage} Tagen fällig`,
-          text: `${a.titel} · ${v?.titel ?? ''}`,
+          text: `${a.titel} · ${v?.titel ?? 'Allgemeine Aufgabe'}`,
           url,
           tag: `aufgabe-${a.id}`,
         }, erg)
       }
     }
-    // 2. Überfällig (seit gestern oder länger): einmal Bescheid an Veranstaltungsleitung und hauptamtliche Begleitung
-    const aufsicht = [...new Set([v?.leitung_id, v?.begleitung_id])].filter(
+    // 2. Überfällig (seit gestern oder länger): einmal Bescheid an Veranstaltungsleitung und hauptamtliche Begleitung,
+    //    bei allgemeinen Aufgaben an die Person, die sie angelegt hat, und die hauptamtliche Person
+    const aufsicht = [...new Set(v ? [v.leitung_id, v.begleitung_id] : [a.erstellt_von, hauptamtlich])].filter(
       (p): p is string => !!p && p !== a.person_id && aktiv.has(p),
     )
     if (a.faellig_am < heute && aufsicht.length) {
@@ -527,7 +536,7 @@ async function taeglich(admin: SupabaseClient, durchgang: 'morgens' | 'nachmitta
         zaehler.ueberfaellig++
         await anPersonen(admin, an, {
           titel: 'Aufgabe überfällig',
-          text: `${aktiv.get(a.person_id)?.name}: „${a.titel}“ · ${v.titel}`,
+          text: `${aktiv.get(a.person_id)?.name}: „${a.titel}“ · ${v?.titel ?? 'Allgemeine Aufgabe'}`,
           url,
           tag: `ueberfaellig-${a.id}`,
         }, erg)

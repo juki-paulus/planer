@@ -12,6 +12,8 @@ export type Veranstaltung = {
   id: string
   titel: string
   datum: string // JJJJ-MM-TT
+  /** Beginn „HH:MM“ (freiwillig, 14.12.2026); leer = ganztägig */
+  beginn: string | null
   art: 'juki' | 'anfrage'
   vorlageId: string | null
   ort: string
@@ -49,7 +51,8 @@ export type Datei = {
 
 export type Aufgabe = {
   id: string
-  veranstaltungId: string
+  /** leer = allgemeine Aufgabe ohne Veranstaltung (14.12.2026) */
+  veranstaltungId: string | null
   titel: string
   beschreibung: string | null
   personId: string | null
@@ -115,7 +118,7 @@ async function ladeAlles(): Promise<Daten> {
     supabase
       .from('veranstaltungen')
       .select(
-        'id, titel, datum, art, vorlage_id, ort, sichtbarkeit, leitung_id, begleitung_id, erstellt_von, konzept_id, anfrage_von, anfrage_notiz, helfende_gesucht, nachbesprechung, anfrage_gemeinde, anfrage_status, anfrage_ablehnung, wunsch_technik, wunsch_helfende',
+        'id, titel, datum, beginn, art, vorlage_id, ort, sichtbarkeit, leitung_id, begleitung_id, erstellt_von, konzept_id, anfrage_von, anfrage_notiz, helfende_gesucht, nachbesprechung, anfrage_gemeinde, anfrage_status, anfrage_ablehnung, wunsch_technik, wunsch_helfende',
       )
       .order('datum'),
     supabase.from('aufgaben').select('id, veranstaltung_id, titel, beschreibung, person_id, gemeinde_id, faellig_am, erledigt_am').order('faellig_am'),
@@ -152,6 +155,7 @@ async function ladeAlles(): Promise<Daten> {
       id: r.id,
       titel: r.titel,
       datum: r.datum,
+      beginn: r.beginn ? String(r.beginn).slice(0, 5) : null,
       art: r.art,
       vorlageId: r.vorlage_id,
       ort: r.ort,

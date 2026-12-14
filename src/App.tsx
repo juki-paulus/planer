@@ -16,6 +16,7 @@ import { KeinZugang } from './pages/KeinZugang'
 import { GastBereich } from './pages/Gast'
 import { NichtIch } from './pages/NichtIch'
 import { Papierkorb } from './pages/Papierkorb'
+import { Aufgaben } from './pages/Aufgaben'
 import { KeineVerbindung } from './pages/KeineVerbindung'
 
 /** Ladeanzeige; dauert es länger (Handy kommt aus dem Schlaf, Netz noch nicht da), sagen wir das */
@@ -90,6 +91,7 @@ function Seiten() {
         <Route path="veranstaltungen" element={<Veranstaltungen />} />
         <Route path="veranstaltungen/:id" element={<VeranstaltungDetail />} />
         <Route path="papierkorb" element={<Papierkorb />} />
+        <Route path="aufgaben" element={<Aufgaben />} />
         <Route path="technik" element={<Technik />} />
         <Route path="mitglieder" element={<Mitglieder />} />
         {/* alte Adresse (vor der Umbenennung) leitet weiter */}

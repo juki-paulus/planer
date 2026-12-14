@@ -1679,6 +1679,43 @@ select test.als('Mia');
 select test.erlaubt($$delete from public.mitwirkende where veranstaltung_id = 'e3000000-0000-4000-8000-0000000000b3' and person_id = privat.ich()$$, 'Selbst wieder austragen');
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Uhrzeit und allgemeine Aufgaben (Sitzung 14.12.)
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Uhrzeit und allgemeine Aufgaben'
+select test.als('Mia');
+select test.pruefe((select beginn from public.veranstaltungen
+                     where id = (select public.veranstaltung_anlegen('T: Kurz am Abend', current_date + 40, null, null, 'alle', null, '{}', '18:30'))) = '18:30',
+  'Veranstaltung mit Beginn anlegen');
+select test.erlaubt($$update public.veranstaltungen set beginn = '19:00' where titel = 'T: Kurz am Abend'$$, 'Veranstaltungsleitung ändert den Beginn');
+select test.verboten($$insert into public.aufgaben (titel, faellig_am) values ('T: Allgemein von Mia', current_date + 5)$$,
+  'Allgemeine Aufgaben legt nur die Leitung an');
+reset role;
+select test.als('Chefin');
+select test.erlaubt($$insert into public.aufgaben (titel, faellig_am) values ('T: Schlüssel abholen', current_date + 5)$$,
+  'Leitung legt eine allgemeine Aufgabe an');
+select test.pruefe((select erstellt_von from public.aufgaben where titel = 'T: Schlüssel abholen') = 'e1000000-0000-4000-8000-000000000009', '… und steht als Urheberin drin');
+select test.verboten($$update public.aufgaben set gemeinde_id = 'e2000000-0000-4000-8000-000000000001' where titel = 'T: Schlüssel abholen'$$,
+  'Allgemeine Aufgaben gehen nicht an Gemeinden');
+reset role;
+select test.als('Mia');
+select test.pruefe(test.anzahl($$select * from public.aufgaben where titel = 'T: Schlüssel abholen'$$) = 1, 'Alle Mitglieder sehen allgemeine Aufgaben');
+select test.erlaubt($$update public.aufgaben set person_id = privat.ich() where titel = 'T: Schlüssel abholen'$$, 'Mitglied übernimmt eine freie allgemeine Aufgabe');
+select test.verboten($$update public.aufgaben set faellig_am = current_date + 30 where titel = 'T: Schlüssel abholen'$$,
+  'Deadline ändert nur die Leitung');
+select test.erlaubt($$insert into public.kommentare (aufgabe_id, text) select id, 'Mach ich morgen' from public.aufgaben where titel = 'T: Schlüssel abholen'$$,
+  'Kommentar zur allgemeinen Aufgabe');
+select test.erlaubt($$update public.aufgaben set erledigt_am = now() where titel = 'T: Schlüssel abholen'$$, 'Zuständige hakt ab');
+select test.verboten($$delete from public.aufgaben where titel = 'T: Schlüssel abholen'$$, 'Mitglieder löschen keine allgemeinen Aufgaben');
+reset role;
+select test.als('Nord');
+select test.pruefe(test.anzahl($$select * from public.aufgaben where titel = 'T: Schlüssel abholen'$$) = 0, 'Gemeinden sehen keine allgemeinen Aufgaben');
+reset role;
+select test.als('Chefin');
+select test.erlaubt($$delete from public.aufgaben where titel = 'T: Schlüssel abholen'$$, 'Leitung löscht eine allgemeine Aufgabe');
+reset role;
+
 \echo
 do $$
 declare n int; f text;

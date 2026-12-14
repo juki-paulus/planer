@@ -47,6 +47,7 @@ export function VeranstaltungKarte({ v, d, reiter }: { v: Veranstaltung; d: Date
         <span className="meta">
           {v.art === 'anfrage' && <span className="chip">Anfrage</span>}
           {v.anfrageStatus === 'offen' && <span className="chip org">zu verteilen</span>}
+          {v.beginn && <span>{v.beginn} Uhr</span>}
           <span>{v.ort}</span>
           {v.leitungId && <span>Leitung: {personName(d, v.leitungId)}</span>}
           {nr > 0 && <span className="chip">{nr}. Aufführung</span>}
@@ -116,7 +117,8 @@ export function AufgabeZeile({
   ausfuehren: (p: Promise<Ergebnis>) => void
 }) {
   const v = d.veranstaltungen.find((x) => x.id === a.veranstaltungId)
-  const verwalten = !!v && darfVerwalten(v, ich)
+  // Allgemeine Aufgaben (ohne Veranstaltung) verwaltet die Leitung
+  const verwalten = v ? darfVerwalten(v, ich) : !a.veranstaltungId && ich.istLeitung
   const meins = a.personId === ich.id
   const frei = !a.personId && !a.gemeindeId
   const kommentare = d.kommentarAnzahl.get(a.id) ?? 0
@@ -188,7 +190,8 @@ export function AufgabeSheet({
   const [hinweis, setHinweis] = useState('')
 
   const v = aufgabe ? d.veranstaltungen.find((x) => x.id === aufgabe.veranstaltungId) : undefined
-  const verwalten = !!v && darfVerwalten(v, ich)
+  const allgemein = !!aufgabe && !aufgabe.veranstaltungId
+  const verwalten = v ? darfVerwalten(v, ich) : allgemein && ich.istLeitung
 
   const ladeKommentare = async (id: string) => {
     const { data } = await supabase
@@ -210,7 +213,7 @@ export function AufgabeSheet({
     if (aufgabe) void ladeKommentare(aufgabe.id)
   }, [aufgabe?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!aufgabe || !v) return <Sheet titel="Aufgabe" offen={false} schliessen={schliessen}>{null}</Sheet>
+  if (!aufgabe || (!v && !allgemein)) return <Sheet titel="Aufgabe" offen={false} schliessen={schliessen}>{null}</Sheet>
 
   const helfende = d.aufgabeHelfende.get(aufgabe.id) ?? []
   const ichHelfe = helfende.includes(ich.id)
@@ -274,7 +277,7 @@ export function AufgabeSheet({
   return (
     <Sheet titel={aufgabe.titel} offen schliessen={schliessen}>
       <p className="meta" style={{ display: 'block' }}>
-        {v.titel} · {datumKurz(v.datum)}
+        {v ? `${v.titel} · ${datumKurz(v.datum)}` : 'Allgemeine Aufgabe'}
       </p>
       {aufgabe.beschreibung && <p style={{ whiteSpace: 'pre-wrap' }}>{aufgabe.beschreibung}</p>}
       {!aufgabe.erledigtAm && (
@@ -283,8 +286,8 @@ export function AufgabeSheet({
             uid: `aufgabe-${aufgabe.id}`,
             titel: `Deadline: ${aufgabe.titel}`,
             datum: aufgabe.faelligAm,
-            text: `Für „${v.titel}“ am ${datumKurz(v.datum)}${aufgabe.beschreibung ? `\n\n${aufgabe.beschreibung}` : ''}`,
-            pfad: `veranstaltungen/${v.id}`,
+            text: [v ? `Für „${v.titel}“ am ${datumKurz(v.datum)}` : '', aufgabe.beschreibung ?? ''].filter(Boolean).join('\n\n') || null,
+            pfad: v ? `veranstaltungen/${v.id}` : 'aufgaben',
           }}
         />
       )}
@@ -308,7 +311,7 @@ export function AufgabeSheet({
               }}
             >
               <option value="">Noch offen</option>
-              {[...new Set([...(aufgabe.gemeindeId ? [aufgabe.gemeindeId] : []), ...d.gaeste.filter((g) => g.veranstaltungId === v.id).map((g) => g.gemeindeId)])].map((g) => (
+              {[...new Set([...(aufgabe.gemeindeId ? [aufgabe.gemeindeId] : []), ...d.gaeste.filter((g) => !!v && g.veranstaltungId === v.id).map((g) => g.gemeindeId)])].map((g) => (
                 <option key={g} value={`g:${g}`}>
                   {d.gemeinden.get(g) ?? 'Gemeinde'} (Gast)
                 </option>
