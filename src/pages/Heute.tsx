@@ -108,6 +108,11 @@ export function Heute() {
       ),
       vorOrt: v.datum >= h && daten!.vorOrt.some((o) => o.veranstaltungId === v.id && o.personId === ich.id),
       hilft: v.datum >= h && daten!.helfende.some((x) => x.veranstaltungId === v.id && x.personId === ich.id),
+      // Ersatz: steht hinter den gesuchten festen Plätzen (16.12.2026)
+      ersatz:
+        v.datum >= h &&
+        !!v.helfendeGesucht &&
+        daten!.helfende.filter((x) => x.veranstaltungId === v.id).findIndex((x) => x.personId === ich.id) >= v.helfendeGesucht,
       termine: daten!.termine.filter((t) => t.veranstaltungId === v.id && t.datum >= h && t.personen.includes(ich.id)),
     }))
     .filter((g) => g.aufgaben.length || g.vorOrt || g.hilft || g.termine.length)
@@ -204,7 +209,7 @@ export function Heute() {
               </Link>
               <div className="card">
                 {g.vorOrt && einsatz('box', 'Technik-Einsatz vor Ort', g.v.datum)}
-                {g.hilft && einsatz('hand', 'Du hilfst mit', g.v.datum)}
+                {g.hilft && einsatz('hand', g.ersatz ? 'Du bist Ersatz' : 'Du hilfst mit', g.v.datum)}
                 {g.termine.map((t) => einsatz('cal', t.titel, t.datum, [t.uhrzeit && `${t.uhrzeit} Uhr`, t.ort].filter(Boolean).join(' · '), t.id))}
                 {g.aufgaben.map((a) => (
                   <AufgabeZeile key={a.id} a={a} d={daten} ich={ich} oeffnen={(x) => setAufgabeId(x.id)} ausfuehren={ausfuehren} />

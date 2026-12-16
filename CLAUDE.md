@@ -11,6 +11,8 @@ Dieses Repository ist der **JuKi Planer** der Jugendkirche JuKi Paulus. Grundlag
   Neue Tabellen mit Mail-Adressen oder anderen Kontaktwegen → in `scripts/probe/entschaerfen.sql` ergänzen.
 - Nie direkt auf `main`. Erst nach „Merge“ durch den Owner geht etwas live.
 - Vor dem Pull Request: `npm run build` muss fehlerfrei laufen.
+- **„Neu in der App“**: Bei jeder Änderung, die Mitglieder merken, oben in `src/lib/neuigkeiten.ts` einen Eintrag
+  ergänzen (kurz, „du“, `fuer` nur für Leitung/Technik-Punkte). Die App zeigt ihn nach dem Update einmal an.
 - Nach jeder Etappe den „Setup-Stand“ im Claude-Projekt aktualisieren.
 
 ## Technik

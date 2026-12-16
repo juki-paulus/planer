@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Kopf } from '../components/Layout'
 import { ErinnerungenProfil } from '../components/Erinnerungen'
+import { NeuigkeitenProfil } from '../components/Neuigkeiten'
 import { ausschalten } from '../lib/push'
 import { mailSchicken } from '../lib/mails'
 import { Avatar, useMeldung } from '../components/Bausteine'
@@ -107,6 +108,8 @@ export function Profil() {
         </p>
 
         <ErinnerungenProfil meldung={zeigeMeldung} />
+
+        <NeuigkeitenProfil />
 
         {ich.istLeitung && (
           <>
