@@ -265,10 +265,13 @@ reset role;
 -- Andere Mitglieder (Emma, Noah)
 -- ---------------------------------------------------------------------------
 select test.als('Emma');
-select test.pruefe(test.anzahl($$select * from public.veranstaltungen where titel = 'T: Helfende gesucht'$$) = 0,
-  'Volle Helfenden-Anfrage ist für Nicht-Eingetragene nicht mehr sichtbar');
-select test.verboten($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-000000000005')$$,
-  'Bei voller Helfenden-Anfrage kann sich niemand mehr eintragen');
+-- seit 16.12.2026: volle Anfrage bleibt sichtbar, bis auch 2 Ersatz-Plätze voll sind (Ersatz-Tests weiter unten)
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where titel = 'T: Helfende gesucht'$$) = 1,
+  'Volle Helfenden-Anfrage bleibt sichtbar, solange Ersatz-Plätze frei sind');
+select test.erlaubt($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-000000000005')$$,
+  'Bei voller Helfenden-Anfrage kann man sich als Ersatz eintragen');
+select test.erlaubt($$delete from public.helfende where veranstaltung_id = 'e3000000-0000-4000-8000-000000000005' and person_id = privat.ich()$$,
+  'Ersatz trägt sich wieder aus');
 select test.pruefe(test.anzahl('select * from public.ansprechpersonen') = 0,
   'Mitglied sieht keine Ansprechpersonen fremder Anfragen');
 select test.erlaubt($$update public.veranstaltungen set leitung_id = 'e1000000-0000-4000-8000-000000000006'
