@@ -2,6 +2,7 @@ import { NavLink, Outlet, Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 import { UpdateHinweis } from './UpdateHinweis'
+import { NeuigkeitenHinweis } from './Neuigkeiten'
 import { useAnmeldung } from '../lib/anmeldung'
 import { Avatar, LogoMarke, UmgebungsSchild } from './Bausteine'
 
@@ -32,6 +33,7 @@ export function Layout() {
         ))}
       </nav>
       <UpdateHinweis />
+      <NeuigkeitenHinweis />
     </div>
   )
 }

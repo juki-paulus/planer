@@ -77,7 +77,9 @@ Zusätzlich prüft die Datenbank selbst (egal, was die App schickt):
   Löschen geht nur über den Papierkorb; nach 30 Tagen löscht die nächtliche Löschfrist endgültig.
 - „Geplant“ erst mit mindestens einem Techniker vor Ort.
 - Am selben Tag wird nicht mehr Technik verplant, als frei ist (defekte Stücke zählen nicht).
-- „Helfende gesucht“: nicht mehr Eintragungen als gebraucht.
+- „Helfende gesucht“: höchstens gesucht + 2 Eintragungen (die ersten sind fest, danach Ersatz nach Reihenfolge); springt
+  jemand Festes ab, bekommt der Nachrückende eine Handy-Nachricht. Sichtbar für alle, bis auch die Ersatz-Plätze voll sind.
+- Aufgaben: wer zuständig ist, darf sie an ein anderes Mitglied weitergeben (nicht an Gemeinden) → Nachricht an die neue Person.
 - Hauptamtliche Begleitung (`hauptamtlich_setzen`, nur Leitung): höchstens eine Person mit Leitung-Rolle. Sie wird bei
   jeder neuen Veranstaltung außer Anfragen als `begleitung_id` eingetragen (bei der Auswahl auch bei allen kommenden) und
   bekommt dieselben Hinweise wie die Veranstaltungsleitung. Begleitung ändern nur die Leitung; ohne Leitung-Rolle fällt sie weg.

@@ -32,7 +32,9 @@ export function VeranstaltungKarte({ v, d, reiter }: { v: Veranstaltung; d: Date
   const prozent = auf.length ? Math.round((fertig / auf.length) * 100) : 0
   const t = tagUndMonat(v.datum)
   const technik = d.technik.get(v.id)
-  const helfend = d.helfende.filter((h) => h.veranstaltungId === v.id).length
+  const helfendAlle = d.helfende.filter((h) => h.veranstaltungId === v.id).length
+  const helfend = Math.min(helfendAlle, v.helfendeGesucht ?? helfendAlle)
+  const ersatz = helfendAlle - helfend
   const wirkenMit = d.mitwirkende.filter((m) => m.veranstaltungId === v.id).length
   const nr = v.konzeptId ? d.veranstaltungen.filter((x) => x.konzeptId === v.konzeptId && x.datum <= v.datum).length : 0
   const termin = d.termine.find((x) => x.veranstaltungId === v.id && x.datum >= heute())
@@ -55,7 +57,7 @@ export function VeranstaltungKarte({ v, d, reiter }: { v: Veranstaltung; d: Date
           {technik && <span className={`chip ${TECHNIK_STATUS[technik.status][0]}`}>{TECHNIK_STATUS[technik.status][1]}</span>}
           {v.helfendeGesucht && (
             <span className={`chip ${helfend >= v.helfendeGesucht ? 'grn' : 'acc'}`}>
-              {helfend} von {v.helfendeGesucht} Helfenden
+              {helfend} von {v.helfendeGesucht} Helfenden{ersatz > 0 ? ` + ${ersatz} Ersatz` : ''}
             </span>
           )}
           {wirkenMit > 0 && <span className="chip acc">{wirkenMit} {wirkenMit === 1 ? "wirkt" : "wirken"} mit</span>}
@@ -186,6 +188,7 @@ export function AufgabeSheet({
   const [text, setText] = useState('')
   const [fehler, setFehler] = useState('')
   const [laeuft, setLaeuft] = useState(false)
+  const [weiter, setWeiter] = useState('')
   const [loeschen, setLoeschen] = useState(false)
   const [hinweis, setHinweis] = useState('')
 
@@ -377,6 +380,39 @@ export function AufgabeSheet({
           </button>
         )}
       </div>
+      {meins && !verwalten && !aufgabe.erledigtAm && (
+        <div className="form" style={{ padding: '10px 0 0' }}>
+          <label>
+            Weitergeben an …
+            <select value={weiter} disabled={laeuft} onChange={(e) => setWeiter(e.target.value)}>
+              <option value="">Person wählen</option>
+              {leute
+                .filter((p) => p.id !== ich.id && !p.entfernt)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {weiter && (
+            <button
+              className="btn"
+              disabled={laeuft}
+              onClick={() => {
+                const name = personName(d, weiter)
+                setWeiter('')
+                void aendern({ person_id: weiter }, `${name} ist jetzt zuständig und bekommt eine Nachricht.`)
+              }}
+            >
+              An {personName(d, weiter)} weitergeben
+            </button>
+          )}
+          <p className="meta" style={{ display: 'block', margin: 0 }}>
+            Sprich am besten vorher kurz mit der Person.
+          </p>
+        </div>
+      )}
 
       <h3 style={{ margin: '20px 4px 8px' }}>Kommentare</h3>
       <div className="card">

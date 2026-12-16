@@ -170,6 +170,50 @@ async function nochNicht(admin: SupabaseClient, art: string, bezug: string, pers
  *  • Gemeinden (zuständig oder schon kommentiert): Push an den Gast-Zugang und Mail an die Kontakt-Adresse
  * Nie die Person oder Gemeinde, die geschrieben hat. Jeder Kommentar nur einmal (benachrichtigt_am).
  */
+/** Ersatz ist nachgerückt (16.12.2026): Nachricht an die Person, die jetzt fest dabei ist */
+async function nachgeruecktMelden(admin: SupabaseClient, veranstaltungId: string, personId: string) {
+  const erg: Ergebnis = { gesendet: 0, fehlgeschlagen: 0, ohneGeraet: 0 }
+  const { data: v } = await admin.from('veranstaltungen').select('id, titel, datum').eq('id', veranstaltungId).maybeSingle()
+  if (!v) return { ...erg, grund: 'Veranstaltung nicht gefunden' }
+  await anPersonen(
+    admin,
+    [personId],
+    {
+      titel: 'Du bist jetzt fest dabei',
+      text: `${einzeilig(v.titel)} am ${datumKurz(v.datum)} – jemand ist abgesprungen, du rückst als Ersatz nach.`,
+      url: `veranstaltungen/${v.id}`,
+      tag: `nachgerueckt-${v.id}`,
+    },
+    erg,
+  )
+  return erg
+}
+
+/** Aufgabe weitergegeben (16.12.2026): Nachricht an die neue zuständige Person */
+async function weitergegebenMelden(admin: SupabaseClient, aufgabeId: string, vonId: string) {
+  const erg: Ergebnis = { gesendet: 0, fehlgeschlagen: 0, ohneGeraet: 0 }
+  const { data: a } = await admin
+    .from('aufgaben')
+    .select('id, titel, person_id, faellig_am, veranstaltung_id, veranstaltungen(titel)')
+    .eq('id', aufgabeId)
+    .maybeSingle()
+  if (!a?.person_id) return { ...erg, grund: 'Aufgabe nicht gefunden' }
+  const { data: von } = await admin.from('personen').select('name').eq('id', vonId).maybeSingle()
+  const v = (Array.isArray(a.veranstaltungen) ? a.veranstaltungen[0] : a.veranstaltungen) as { titel: string } | null
+  await anPersonen(
+    admin,
+    [a.person_id],
+    {
+      titel: `${einzeilig(von?.name ?? 'Jemand')} hat dir eine Aufgabe gegeben`,
+      text: `${einzeilig(a.titel)} · ${v?.titel ? einzeilig(v.titel) : 'Allgemeine Aufgabe'} · bis ${datumKurz(a.faellig_am)}`,
+      url: aufgabeUrl(a.veranstaltung_id),
+      tag: `aufgabe-${a.id}`,
+    },
+    erg,
+  )
+  return erg
+}
+
 async function kommentarMelden(admin: SupabaseClient, kommentarId: string) {
   // Atomar „als benachrichtigt markieren“ – ein zweiter Aufruf findet nichts mehr
   const { data: k, error } = await admin
@@ -702,6 +746,17 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Hinweis(400, 'Welcher Kommentar?')
       const r = await kommentarMelden(admin, id)
       console.log('erinnerungen: Kommentar', JSON.stringify(r))
+      return antwort(200, { ok: true, ...r })
+    }
+
+    // Ersatz nachgerückt / Aufgabe weitergegeben (16.12.2026): stößt die Datenbank an
+    if (body.aktion === 'nachgerueckt' || body.aktion === 'weitergegeben') {
+      if (!(await jobTokenPasst(admin, req.headers.get('x-juki-job') ?? ''))) throw new Hinweis(401, 'Nicht erlaubt.')
+      const a = String(body.aktion === 'nachgerueckt' ? body.veranstaltung ?? '' : body.aufgabe ?? '')
+      const b = String(body.aktion === 'nachgerueckt' ? body.person ?? '' : body.von ?? '')
+      if (!/^[0-9a-f-]{36}$/i.test(a) || !/^[0-9a-f-]{36}$/i.test(b)) throw new Hinweis(400, 'Wer oder was?')
+      const r = body.aktion === 'nachgerueckt' ? await nachgeruecktMelden(admin, a, b) : await weitergegebenMelden(admin, a, b)
+      console.log(`erinnerungen: ${body.aktion}`, JSON.stringify(r))
       return antwort(200, { ok: true, ...r })
     }
 

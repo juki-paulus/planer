@@ -284,13 +284,20 @@ function HelfendeKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; 
   const leute = d.helfende.filter((h) => h.veranstaltungId === v.id)
   const dabei = leute.some((h) => h.personId === ich.id)
   const gesucht = v.helfendeGesucht ?? 0
-  const voll = leute.length >= gesucht
+  // Die ersten „gesucht“ sind fest dabei, danach bis zu 2 Ersatz (16.12.2026)
+  const ERSATZ = 2
+  const fest = leute.slice(0, gesucht)
+  const ersatz = leute.slice(gesucht)
+  const voll = fest.length >= gesucht
+  const ganzVoll = leute.length >= gesucht + ERSATZ
+  const ichErsatz = ersatz.some((h) => h.personId === ich.id)
   const umschalten = async (): Promise<Ergebnis> => {
     const { error } = dabei
       ? await supabase.from('helfende').delete().eq('veranstaltung_id', v.id).eq('person_id', ich.id)
       : await supabase.from('helfende').insert({ veranstaltung_id: v.id })
     if (error) return { ok: false, text: fehlerText(error) }
-    if (dabei) return { ok: true, text: 'Ausgetragen.' }
+    if (dabei) return { ok: true, text: ichErsatz || !ersatz.length ? 'Ausgetragen.' : 'Ausgetragen. Der erste Ersatz rückt nach und bekommt eine Nachricht.' }
+    if (voll) return { ok: true, text: 'Als Ersatz eingetragen. Fällt jemand aus, rückst du automatisch nach und bekommst eine Nachricht.' }
     return { ok: true, text: leute.length + 1 >= gesucht ? 'Eingetragen. Damit sind alle Plätze voll.' : 'Eingetragen. Danke!' }
   }
   return (
@@ -298,23 +305,32 @@ function HelfendeKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; 
       <div className="tbar">
         <b>Helfende gesucht</b>
         <span className={`chip ${voll ? 'grn' : 'acc'}`}>
-          {leute.length} von {gesucht}
+          {fest.length} von {gesucht}
         </span>
       </div>
       <div className="avs" style={{ marginTop: 8 }}>
-        {leute.map((h) => (
+        {fest.map((h) => (
           <Avatar key={h.personId} id={h.personId} name={personName(d, h.personId)} />
         ))}
-        {Array.from({ length: Math.max(gesucht - leute.length, 0) }, (_, i) => (
+        {Array.from({ length: Math.max(gesucht - fest.length, 0) }, (_, i) => (
           <Avatar key={`frei${i}`} frei />
         ))}
       </div>
+      {ersatz.length > 0 && (
+        <p className="meta" style={{ display: 'block' }}>
+          <b>Ersatz:</b> {ersatz.map((h, i) => `${i + 1}. ${h.personId === ich.id ? 'du' : personName(d, h.personId)}`).join(' · ')}
+        </p>
+      )}
       <p className="meta" style={{ display: 'block' }}>
-        {voll ? 'Voll. Die Anfrage sehen jetzt nur noch die Eingetragenen.' : 'Für alle sichtbar, bis genug Leute dabei sind.'}
+        {ganzVoll
+          ? 'Voll, auch mit Ersatz. Die Anfrage sehen jetzt nur noch die Eingetragenen.'
+          : voll
+            ? `Voll – du kannst dich noch als Ersatz eintragen (${gesucht + ERSATZ - leute.length} frei). Fällt jemand aus, rückt der erste Ersatz nach.`
+            : 'Für alle sichtbar, bis genug Leute dabei sind.'}
       </p>
-      {(dabei || !voll) && (
-        <button className={`btn wide${dabei ? ' ghost' : ''}`} onClick={() => ausfuehren(umschalten())}>
-          {dabei ? 'Austragen' : 'Ich bin dabei'}
+      {(dabei || !ganzVoll) && (
+        <button className={`btn wide${dabei || voll ? ' ghost' : ''}`} onClick={() => ausfuehren(umschalten())}>
+          {dabei ? (ichErsatz ? 'Als Ersatz austragen' : 'Austragen') : voll ? 'Als Ersatz eintragen' : 'Ich bin dabei'}
         </button>
       )}
     </div>

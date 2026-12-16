@@ -265,10 +265,13 @@ reset role;
 -- Andere Mitglieder (Emma, Noah)
 -- ---------------------------------------------------------------------------
 select test.als('Emma');
-select test.pruefe(test.anzahl($$select * from public.veranstaltungen where titel = 'T: Helfende gesucht'$$) = 0,
-  'Volle Helfenden-Anfrage ist für Nicht-Eingetragene nicht mehr sichtbar');
-select test.verboten($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-000000000005')$$,
-  'Bei voller Helfenden-Anfrage kann sich niemand mehr eintragen');
+-- seit 16.12.2026: volle Anfrage bleibt sichtbar, bis auch 2 Ersatz-Plätze voll sind (Ersatz-Tests weiter unten)
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where titel = 'T: Helfende gesucht'$$) = 1,
+  'Volle Helfenden-Anfrage bleibt sichtbar, solange Ersatz-Plätze frei sind');
+select test.erlaubt($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-000000000005')$$,
+  'Bei voller Helfenden-Anfrage kann man sich als Ersatz eintragen');
+select test.erlaubt($$delete from public.helfende where veranstaltung_id = 'e3000000-0000-4000-8000-000000000005' and person_id = privat.ich()$$,
+  'Ersatz trägt sich wieder aus');
 select test.pruefe(test.anzahl('select * from public.ansprechpersonen') = 0,
   'Mitglied sieht keine Ansprechpersonen fremder Anfragen');
 select test.erlaubt($$update public.veranstaltungen set leitung_id = 'e1000000-0000-4000-8000-000000000006'
@@ -1714,6 +1717,42 @@ select test.pruefe(test.anzahl($$select * from public.aufgaben where titel = 'T:
 reset role;
 select test.als('Chefin');
 select test.erlaubt($$delete from public.aufgaben where titel = 'T: Schlüssel abholen'$$, 'Leitung löscht eine allgemeine Aufgabe');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Ersatz bei Helfenden und Aufgabe weitergeben (16.12.)
+-- ---------------------------------------------------------------------------
+\echo
+\echo '— Ersatz bei Helfenden und Aufgabe weitergeben'
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+insert into public.veranstaltungen (id, titel, datum, art, helfende_gesucht) values
+  ('e3000000-0000-4000-8000-0000000000c1', 'T: Eine Person gesucht', current_date + 10, 'anfrage', 1);
+insert into public.aufgaben (id, veranstaltung_id, titel, faellig_am, person_id) values
+  ('e4000000-0000-4000-8000-0000000000c1', 'e3000000-0000-4000-8000-0000000000b1', 'T: Kuchen backen', current_date + 5, 'e1000000-0000-4000-8000-000000000002');
+select test.als('Mia');
+select test.erlaubt($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-0000000000c1')$$, 'Erster fester Platz');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000c1'$$) = 1, 'Volle Anfrage bleibt sichtbar, solange Ersatz frei ist');
+select test.erlaubt($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-0000000000c1')$$, 'Erster Ersatz');
+reset role;
+select test.als('Chefin');
+select test.erlaubt($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-0000000000c1')$$, 'Zweiter Ersatz');
+reset role;
+select test.als('Leitung'); -- hat seit dem Abschnitt „Begleitung“ keine Leitung-Rolle mehr
+select test.pruefe(test.anzahl($$select * from public.veranstaltungen where id = 'e3000000-0000-4000-8000-0000000000c1'$$) = 0, 'Mit 2 Ersatz ist wirklich voll – nicht mehr sichtbar');
+select test.verboten($$insert into public.helfende (veranstaltung_id) values ('e3000000-0000-4000-8000-0000000000c1')$$, 'Kein dritter Ersatz');
+reset role;
+select test.als('Mia');
+select test.erlaubt($$delete from public.helfende where veranstaltung_id = 'e3000000-0000-4000-8000-0000000000c1' and person_id = privat.ich()$$, 'Fester Platz springt ab (Ersatz rückt nach)');
+reset role;
+
+select test.als('Tim');
+select test.verboten($$update public.aufgaben set gemeinde_id = 'e2000000-0000-4000-8000-000000000001', person_id = null where id = 'e4000000-0000-4000-8000-0000000000c1'$$,
+  'Eigene Aufgabe nicht an eine Gemeinde weitergeben');
+select test.erlaubt($$update public.aufgaben set person_id = 'e1000000-0000-4000-8000-000000000001' where id = 'e4000000-0000-4000-8000-0000000000c1'$$, 'Eigene Aufgabe an ein anderes Mitglied weitergeben');
+select test.verboten($$update public.aufgaben set person_id = privat.ich() where id = 'e4000000-0000-4000-8000-0000000000c1'$$, 'Fremde Aufgabe nicht zurückholen');
 reset role;
 
 \echo

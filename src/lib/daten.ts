@@ -126,7 +126,8 @@ async function ladeAlles(): Promise<Daten> {
     supabase.from('gemeinden').select('id, name, gesperrt').order('name'),
     supabase.from('technik_anfragen').select('veranstaltung_id, status, zustaendig_id, beschreibung, angefragt_von_person, angefragt_von_gemeinde, ablehnungsgrund'),
     supabase.from('technik_vor_ort').select('veranstaltung_id, person_id'),
-    supabase.from('helfende').select('veranstaltung_id, person_id'),
+    // Reihenfolge wichtig: die ersten „gesucht“ sind fest dabei, danach Ersatz (16.12.2026)
+    supabase.from('helfende').select('veranstaltung_id, person_id').order('eingetragen_am').order('person_id'),
     supabase.from('veranstaltung_eingeladene').select('veranstaltung_id, person_id'),
     supabase.from('zeitplan_punkte').select('id, veranstaltung_id, uhrzeit, was').order('uhrzeit'),
     supabase.from('kommentare').select('aufgabe_id'),
