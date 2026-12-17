@@ -15,6 +15,13 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: '2026-12-17a',
+    datum: '2026-12-17',
+    punkte: [
+      { text: '„+ Anfrage“: Beginn und „JuKi-Team da ab“ sind jetzt freiwillig. Weißt du die Uhrzeiten noch nicht, lass sie einfach leer und ergänze sie später im Zeitplan.' },
+    ],
+  },
+  {
     id: '2026-12-16a',
     datum: '2026-12-16',
     punkte: [
