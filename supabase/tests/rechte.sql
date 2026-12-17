@@ -631,8 +631,16 @@ select test.erlaubt($$insert into test.merk select 'anfrage-technik', public.anf
 select test.erlaubt($$insert into test.merk select 'anfrage-helfende', public.anfrage_eintragen(
     '', 'Gemeinde Ost', current_date + 46, '', 'Kaffee ausschenken', false, 3, null, null, null, p_beginn => '16:00', p_da_ab => '14:00')$$,
   'Mitglied trägt eine Helfenden-Anfrage ein (ohne Ansprechperson)');
-select test.verboten($$select public.anfrage_eintragen('T: Ohne Zeit', 'X', current_date + 45, '', 'Etwas', true, null)$$,
-  'Ohne Uhrzeiten (Beginn, JuKi-Team da ab) wird nichts eingetragen');
+select test.erlaubt($$insert into test.merk select 'anfrage-ohne-zeit', public.anfrage_eintragen('T: Ohne Zeit', 'X', current_date + 45, '', 'Etwas', true, null)$$,
+  'Mitglieder: Uhrzeiten sind freiwillig (Anfrage ohne Beginn und „da ab“)');
+select test.pruefe(test.anzahl($$select * from public.zeitplan_punkte z join test.merk m on m.id = z.veranstaltung_id
+    where m.name = 'anfrage-ohne-zeit'$$) = 0,
+  'Ohne Uhrzeiten kommt nichts in den Zeitplan');
+select test.erlaubt($$insert into test.merk select 'anfrage-nur-beginn', public.anfrage_eintragen('T: Nur Beginn', 'X', current_date + 45, '', 'Etwas', true, null, p_beginn => '18:00')$$,
+  'Mitglieder: nur Beginn angeben geht auch');
+select test.pruefe((select string_agg(to_char(z.uhrzeit, 'HH24:MI') || ' ' || z.was, ' | ') from public.zeitplan_punkte z
+    join test.merk m on m.id = z.veranstaltung_id where m.name = 'anfrage-nur-beginn') = '18:00 Beginn',
+  'Nur Beginn → ein Punkt „Beginn“ im Zeitplan');
 select test.verboten($$select public.anfrage_eintragen('T: Zeit verdreht', 'X', current_date + 45, '', 'Etwas', true, null, p_beginn => '16:00', p_da_ab => '14:00', p_da_bis => '13:00')$$,
   '„Bis“ vor „Da ab“ wird abgelehnt');
 select test.verboten($$select public.anfrage_eintragen('T: Nichts', 'X', current_date + 45, '', 'Etwas', false, null, p_beginn => '16:00', p_da_ab => '14:00')$$,

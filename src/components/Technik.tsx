@@ -545,8 +545,7 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
   const absenden = async (e: FormEvent) => {
     e.preventDefault()
     if (!f.von.trim() || !f.datum || !f.was.trim()) return setFehler('Bitte ausfüllen: von wem, wann und was gebraucht wird.')
-    if (!f.beginn || !f.daAb) return setFehler('Bitte angeben, wann es beginnt und ab wann die Leute von der JuKi da sein sollen.')
-    if (f.daBis && f.daBis <= f.daAb) return setFehler('„Fertig ca.“ muss nach „Da ab“ liegen.')
+    if (f.daBis && f.daAb && f.daBis <= f.daAb) return setFehler('„Fertig ca.“ muss nach „Da ab“ liegen.')
     if (!f.technik && !f.helfende) return setFehler('Wähle Technik, Helfende oder beides.')
     const anzahl = Math.max(1, Math.min(100, parseInt(f.anzahl) || 1))
     setLaeuft(true)
@@ -560,8 +559,8 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
       p_helfende: f.helfende ? anzahl : null,
       p_kontakt_name: f.name,
       p_kontakt_handy: f.handy,
-      p_beginn: f.beginn,
-      p_da_ab: f.daAb,
+      p_beginn: f.beginn || null,
+      p_da_ab: f.daAb || null,
       p_da_bis: f.daBis || null,
       p_kontakt_email: f.email,
       p_gemeinde: f.gemeinde || null,
@@ -633,11 +632,11 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
         </div>
         <div className="two">
           <label>
-            Beginn
+            Beginn (freiwillig)
             <input type="time" value={f.beginn} onChange={setze('beginn')} />
           </label>
           <label>
-            JuKi-Team da ab
+            JuKi-Team da ab (freiwillig)
             <input type="time" value={f.daAb} onChange={setze('daAb')} />
           </label>
         </div>
@@ -646,7 +645,7 @@ export function AnfrageSheet({ offen, vorschlagDatum, schliessen }: { offen: boo
           <input type="time" value={f.daBis} onChange={setze('daBis')} />
         </label>
         <p className="meta" style={{ display: 'block', margin: 0 }}>
-          „Da ab“ = wann Technik oder Helfende vor Ort sein sollen, z. B. zum Aufbau. Die Zeiten landen im Zeitplan.
+          „Da ab“ = wann Technik oder Helfende vor Ort sein sollen, z. B. zum Aufbau. Die Zeiten landen im Zeitplan. Noch nicht bekannt? Einfach leer lassen und später im Zeitplan ergänzen.
         </p>
         <label>
           Was wird gebraucht?
