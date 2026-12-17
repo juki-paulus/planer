@@ -313,8 +313,14 @@ select test.verboten($$update public.technik_anfragen set status = 'geplant'
     where veranstaltung_id = 'e3000000-0000-4000-8000-000000000004'$$,
   '„Geplant“ geht erst mit mindestens einem Techniker vor Ort');
 select test.verboten($$insert into public.technik_vor_ort (veranstaltung_id, person_id)
+    values ('e3000000-0000-4000-8000-000000000004', 'e1000000-0000-4000-8000-000000000004')$$,
+  'Vor Ort eintragen kann man nur Leute aus der Technik');
+select test.erlaubt($$insert into public.technik_vor_ort (veranstaltung_id, person_id)
     values ('e3000000-0000-4000-8000-000000000004', 'e1000000-0000-4000-8000-000000000003')$$,
-  'Technik trägt keine anderen Techniker vor Ort ein');
+  'Technik trägt einen anderen Techniker vor Ort ein');
+select test.erlaubt($$delete from public.technik_vor_ort
+    where veranstaltung_id = 'e3000000-0000-4000-8000-000000000004' and person_id = 'e1000000-0000-4000-8000-000000000003'$$,
+  'Technik trägt einen anderen Techniker wieder aus');
 select test.erlaubt($$insert into public.technik_vor_ort (veranstaltung_id) values ('e3000000-0000-4000-8000-000000000004')$$,
   'Technik trägt sich selbst vor Ort ein');
 select test.erlaubt($$update public.technik_anfragen set status = 'geplant'
@@ -1182,8 +1188,12 @@ reset role;
 select test.als('Tim');
 select test.erlaubt($$insert into public.reservierungen (veranstaltung_id, teil_id, anzahl)
     values ('e7000000-0000-4000-8000-000000000002', 'e7000000-0000-4000-8000-000000000001', 3)$$, 'Technik plant Geräte');
-select test.verboten($$insert into public.technik_vor_ort (veranstaltung_id, person_id)
-    values ('e7000000-0000-4000-8000-000000000002', 'e1000000-0000-4000-8000-000000000009')$$, 'Technik trägt nur sich selbst vor Ort ein');
+select test.erlaubt($$insert into public.technik_vor_ort (veranstaltung_id, person_id)
+    values ('e7000000-0000-4000-8000-000000000002', 'e1000000-0000-4000-8000-000000000009')$$, 'Technik teilt andere Techniker vor Ort ein');
+select test.erlaubt($$update public.technik_anfragen set zustaendig_id = 'e1000000-0000-4000-8000-000000000009'
+    where veranstaltung_id = 'e7000000-0000-4000-8000-000000000002'$$, 'Technik gibt die Zuständigkeit an einen anderen Techniker');
+select test.verboten($$update public.technik_anfragen set zustaendig_id = 'e1000000-0000-4000-8000-000000000004'
+    where veranstaltung_id = 'e7000000-0000-4000-8000-000000000002'$$, 'Zuständig kann nur jemand aus der Technik sein');
 select test.verboten($$update public.personen set ist_technik = true where name = 'T Noah'$$, 'Technik vergibt keine Technik-Rolle');
 reset role;
 

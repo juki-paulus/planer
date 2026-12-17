@@ -19,6 +19,7 @@ export const NEUIGKEITEN: Neuigkeit[] = [
     datum: '2026-12-17',
     punkte: [
       { text: '„+ Anfrage“: Beginn und „JuKi-Team da ab“ sind jetzt freiwillig. Weißt du die Uhrzeiten noch nicht, lass sie einfach leer und ergänze sie später im Zeitplan.' },
+      { text: 'Techniker einteilen: Im Reiter Technik kannst du andere Techniker vor Ort eintragen oder austragen und die Zuständigkeit an jemanden geben. Die Person bekommt eine Nachricht.', fuer: 'technik' },
     ],
   },
   {

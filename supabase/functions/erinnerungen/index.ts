@@ -214,6 +214,38 @@ async function weitergegebenMelden(admin: SupabaseClient, aufgabeId: string, von
   return erg
 }
 
+/** Techniker eingeteilt (17.12.2026): Nachricht an die Person, die jemand anderes vor Ort oder als zuständig eingetragen hat */
+async function technikEingeteiltMelden(admin: SupabaseClient, als: 'vor_ort' | 'zustaendig', veranstaltungId: string, personId: string, vonId: string) {
+  const erg: Ergebnis = { gesendet: 0, fehlgeschlagen: 0, ohneGeraet: 0 }
+  const { data: v } = await admin.from('veranstaltungen').select('id, titel, datum, geloescht_am').eq('id', veranstaltungId).maybeSingle()
+  if (!v || v.geloescht_am) return { ...erg, grund: 'Veranstaltung nicht gefunden' }
+  // Nur melden, wenn die Einteilung noch gilt (zwischendurch wieder ausgetragen → nichts schicken)
+  if (als === 'vor_ort') {
+    const { data: o } = await admin.from('technik_vor_ort').select('person_id').eq('veranstaltung_id', v.id).eq('person_id', personId).maybeSingle()
+    if (!o) return { ...erg, grund: 'nicht mehr vor Ort' }
+  } else {
+    const { data: t } = await admin.from('technik_anfragen').select('zustaendig_id').eq('veranstaltung_id', v.id).maybeSingle()
+    if (t?.zustaendig_id !== personId) return { ...erg, grund: 'nicht mehr zuständig' }
+  }
+  const { data: von } = await admin.from('personen').select('name').eq('id', vonId).maybeSingle()
+  const wer = einzeilig(von?.name ?? 'Jemand')
+  await anPersonen(
+    admin,
+    [personId],
+    {
+      titel: als === 'vor_ort' ? `${wer} hat dich für die Technik eingeteilt` : `${wer} hat dir eine Technik-Anfrage gegeben`,
+      text:
+        als === 'vor_ort'
+          ? `${einzeilig(v.titel)} am ${datumKurz(v.datum)} – du bist vor Ort eingetragen.`
+          : `${einzeilig(v.titel)} am ${datumKurz(v.datum)} – du kümmerst dich um die Technik.`,
+      url: `veranstaltungen/${v.id}`,
+      tag: `technik-${als}-${v.id}`,
+    },
+    erg,
+  )
+  return erg
+}
+
 async function kommentarMelden(admin: SupabaseClient, kommentarId: string) {
   // Atomar „als benachrichtigt markieren“ – ein zweiter Aufruf findet nichts mehr
   const { data: k, error } = await admin
@@ -757,6 +789,17 @@ Deno.serve(async (req) => {
       if (!/^[0-9a-f-]{36}$/i.test(a) || !/^[0-9a-f-]{36}$/i.test(b)) throw new Hinweis(400, 'Wer oder was?')
       const r = body.aktion === 'nachgerueckt' ? await nachgeruecktMelden(admin, a, b) : await weitergegebenMelden(admin, a, b)
       console.log(`erinnerungen: ${body.aktion}`, JSON.stringify(r))
+      return antwort(200, { ok: true, ...r })
+    }
+
+    // Techniker eingeteilt (17.12.2026): stößt die Datenbank an (Auslöser „vor_ort_eingeteilt“, „technik_zustaendig_eingeteilt“)
+    if (body.aktion === 'technik_eingeteilt') {
+      if (!(await jobTokenPasst(admin, req.headers.get('x-juki-job') ?? ''))) throw new Hinweis(401, 'Nicht erlaubt.')
+      const als = body.als === 'zustaendig' ? 'zustaendig' : body.als === 'vor_ort' ? 'vor_ort' : null
+      const ids = [body.veranstaltung, body.person, body.von].map((x) => String(x ?? ''))
+      if (!als || !ids.every((x) => /^[0-9a-f-]{36}$/i.test(x))) throw new Hinweis(400, 'Wer oder was?')
+      const r = await technikEingeteiltMelden(admin, als, ids[0], ids[1], ids[2])
+      console.log('erinnerungen: technik_eingeteilt', als, JSON.stringify(r))
       return antwort(200, { ok: true, ...r })
     }
 
