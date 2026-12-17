@@ -15,6 +15,13 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: '2026-12-17b',
+    datum: '2026-12-17',
+    punkte: [
+      { text: 'Techniker einteilen: Im Reiter Technik kannst du andere Techniker vor Ort eintragen oder austragen und die Zuständigkeit an jemanden geben. Die Person bekommt eine Nachricht.', fuer: 'technik' },
+    ],
+  },
+  {
     id: '2026-12-17a',
     datum: '2026-12-17',
     punkte: [

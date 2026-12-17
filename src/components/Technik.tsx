@@ -240,6 +240,8 @@ export function TechnikReiter({
   const vorOrt = d.vorOrt.filter((o) => o.veranstaltungId === v.id).map((o) => o.personId)
   const technik = ich.istTechnik
   const vorbei = tageBis(v.datum) < 0
+  // Alle aktiven Techniker (zum Einteilen, 17.12.2026)
+  const techniker = [...d.personen.values()].filter((p) => p.istTechnik && !p.entfernt)
 
   // Mail an die Ansprechperson – oder an die Gemeinde, von der die Anfrage kommt (der Server prüft, ob sie eine Adresse hat)
   const kontaktMail = !!d.ansprechpersonen.get(v.id)?.email || !!t?.angefragtVonGemeinde
@@ -383,6 +385,42 @@ export function TechnikReiter({
     </div>
   )
 
+  // Technik teilt andere Techniker vor Ort ein oder trägt sie aus (17.12.2026); die Person bekommt eine Nachricht
+  const andereVorOrt = vorOrt.filter((p) => p !== ich.id)
+  const vorOrtEinteilen = technik && !vorbei && (t.status === 'angenommen' || t.status === 'geplant') && (
+    <div className="card" style={{ marginBottom: 12 }}>
+      {andereVorOrt.map((p) => (
+        <div key={p} className="row" style={{ padding: '4px 0' }}>
+          <span className="grow">{personName(d, p)}</span>
+          <button
+            className="btn sm ghost"
+            disabled={laeuft}
+            onClick={() =>
+              void los(
+                () => supabase.from('technik_vor_ort').delete().eq('veranstaltung_id', v.id).eq('person_id', p),
+                vorOrt.length === 1 ? `${personName(d, p)} ausgetragen. Jetzt ist niemand mehr vor Ort.` : `${personName(d, p)} ausgetragen.`,
+              )
+            }
+          >
+            Austragen
+          </button>
+        </div>
+      ))}
+      <TechnikerWahl
+        label="Techniker vor Ort eintragen"
+        leute={techniker.filter((p) => p.id !== ich.id && !vorOrt.includes(p.id))}
+        knopf={(name) => `${name} eintragen`}
+        laeuft={laeuft}
+        waehlen={(p) =>
+          void los(
+            () => supabase.from('technik_vor_ort').insert({ veranstaltung_id: v.id, person_id: p }),
+            `${personName(d, p)} ist vor Ort eingetragen und bekommt eine Nachricht.`,
+          )
+        }
+      />
+    </div>
+  )
+
   // Ansicht für alle ohne Technik-Rolle: nur Stand, Zuständige:r und wer vor Ort ist
   if (!technik) {
     const info = {
@@ -415,6 +453,21 @@ export function TechnikReiter({
             </button>
           </div>
           <p className="meta hinweis-text">Annehmen heißt: Du kümmerst dich und klärst die Details. Danach planst du die Technik.</p>
+          <div className="card" style={{ marginBottom: 12 }}>
+            <TechnikerWahl
+              label="Oder jemand anderem geben"
+              leute={techniker.filter((p) => p.id !== ich.id)}
+              knopf={(name) => `An ${name} geben`}
+              laeuft={laeuft}
+              waehlen={(p) =>
+                void los(
+                  () => anfrage({ status: 'angenommen', zustaendig_id: p }),
+                  `Angenommen. ${personName(d, p)} kümmert sich und bekommt eine Nachricht.`,
+                  true,
+                )
+              }
+            />
+          </div>
         </>
       )}
       {grund !== null && (
@@ -442,6 +495,23 @@ export function TechnikReiter({
         </form>
       )}
       {vorOrtKarte}
+      {vorOrtEinteilen}
+      {(t.status === 'angenommen' || t.status === 'geplant') && !vorbei && grund === null && (
+        <div className="card" style={{ marginBottom: 12 }}>
+          <TechnikerWahl
+            label="Zuständig ändern (kümmert sich um das Ganze)"
+            leute={techniker.filter((p) => p.id !== t.zustaendigId)}
+            knopf={(name) => `An ${name} geben`}
+            laeuft={laeuft}
+            waehlen={(p) =>
+              void los(
+                () => anfrage({ zustaendig_id: p }),
+                p === ich.id ? 'Du kümmerst dich jetzt um die Technik.' : `${personName(d, p)} kümmert sich jetzt und bekommt eine Nachricht.`,
+              )
+            }
+          />
+        </div>
+      )}
       {/* Schon bei „angefragt“ vormerken: zählt als belegt, wird bei Ablehnung wieder frei */}
       {t.status !== 'abgelehnt' && grund === null && <GeraeteTeil v={v} d={d} ich={ich} geaendert={geaendert} />}
       {t.status === 'angenommen' && (
@@ -471,6 +541,52 @@ export function TechnikReiter({
       {/* Bei Anfragen von Gemeinden stehen die Nachrichten direkt unter der Anfrage (auch für die Leitung) */}
       {!anfrageGemeinde(v, d) && <MailVerlauf v={v} d={d} ich={ich} meldung={geaendert} />}
     </>
+  )
+}
+
+/** Auswahl „Techniker wählen“ + Knopf (17.12.2026) */
+function TechnikerWahl({
+  label,
+  leute,
+  knopf,
+  laeuft,
+  waehlen,
+}: {
+  label: string
+  leute: { id: string; name: string }[]
+  knopf: (name: string) => string
+  laeuft: boolean
+  waehlen: (id: string) => void
+}) {
+  const [wahl, setWahl] = useState('')
+  const gewaehlt = leute.find((p) => p.id === wahl)
+  if (!leute.length) return null
+  return (
+    <div className="form" style={{ padding: 0 }}>
+      <label>
+        {label}
+        <select value={wahl} disabled={laeuft} onChange={(e) => setWahl(e.target.value)}>
+          <option value="">Techniker wählen</option>
+          {leute.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {gewaehlt && (
+        <button
+          className="btn"
+          disabled={laeuft}
+          onClick={() => {
+            setWahl('')
+            waehlen(gewaehlt.id)
+          }}
+        >
+          {knopf(gewaehlt.name)}
+        </button>
+      )}
+    </div>
   )
 }
 
