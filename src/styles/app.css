@@ -206,6 +206,9 @@ a.card.ev { display: flex; gap: 14px; padding: 14px; margin-bottom: 10px; color:
 .pl { display: flex; gap: 12px; padding: 2px 0; }
 .pl b { width: 3.2em; flex: none; font-variant-numeric: tabular-nums; }
 .avs { display: flex; gap: 4px; flex-wrap: wrap; }
+.namen-liste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.namen-liste li { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.namen-liste li.frei { color: var(--mut); font-weight: 500; }
 .ext { width: 42px; height: 42px; border-radius: 10px; background: var(--acc2); color: var(--acc); display: grid; place-items: center; flex: none; }
 .cm { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .cm:last-child { border-bottom: 0; }
