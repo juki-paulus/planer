@@ -1096,6 +1096,34 @@ select test.als('niemand');
 select test.verboten('select * from public.meine_geraete()', 'Ohne Anmeldung keine Geräte-Liste');
 reset role;
 
+-- Gemeinden: Auf wie vielen Geräten angemeldet? (nur Leitung, nur Zahlen)
+insert into auth.sessions (id, user_id, created_at, updated_at, not_after, user_agent) values
+  ('e7000000-0000-4000-8000-000000000011', 'e0000000-0000-4000-8000-000000000008', now() - interval '90 days', now() - interval '1 day', null, 'Gast A'),
+  ('e7000000-0000-4000-8000-000000000012', 'e0000000-0000-4000-8000-000000000008', now() - interval '90 days', now() - interval '60 days', null, 'Gast B'),
+  ('e7000000-0000-4000-8000-000000000013', 'e0000000-0000-4000-8000-000000000008', now() - interval '2 days', null, now() - interval '1 day', 'Gast abgelaufen');
+insert into public.gemeinden (id, name) values ('e2000000-0000-4000-8000-000000000099', 'Test-Gemeinde ohne Anmeldung');
+select test.als('Leitung');
+select test.pruefe((select z.geraete = 2 and z.aktiv_30_tage = 1 and z.zuletzt_aktiv = now() - interval '1 day'
+                    from public.gemeinde_geraete() z join public.gemeinden g on g.id = z.gemeinde_id where g.name = 'Test-Gemeinde Nord'),
+  'Leitung sieht Geräte-Zahl und letzte Nutzung einer Gemeinde (abgelaufene zählen nicht)');
+select test.pruefe((select geraete = 0 and aktiv_30_tage = 0 and zuletzt_aktiv is null
+                    from public.gemeinde_geraete() where gemeinde_id = 'e2000000-0000-4000-8000-000000000099'),
+  'Gemeinde ohne Anmeldung steht mit 0 in der Liste');
+reset role;
+select test.als('Mia');
+select test.pruefe(test.anzahl('select * from public.gemeinde_geraete()') = 0, 'Mitglied sieht keine Geräte-Zahlen der Gemeinden');
+reset role;
+select test.als('Tim');
+select test.pruefe(test.anzahl('select * from public.gemeinde_geraete()') = 0, 'Technik sieht keine Geräte-Zahlen der Gemeinden');
+reset role;
+select test.als('Nord');
+select test.pruefe(test.anzahl('select * from public.gemeinde_geraete()') = 0, 'Gast sieht keine Geräte-Zahlen');
+reset role;
+select test.als('niemand');
+select test.verboten('select * from public.gemeinde_geraete()', 'Ohne Anmeldung keine Geräte-Zahlen');
+reset role;
+delete from public.gemeinden where id = 'e2000000-0000-4000-8000-000000000099';
+
 -- Server: Warnmail-Liste, „Das war ich nicht“
 select test.als('server');
 select test.pruefe((select count(*) from public.geraete_offene_meldungen() where user_id = 'e0000000-0000-4000-8000-000000000030') = 2
