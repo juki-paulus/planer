@@ -525,6 +525,13 @@ if (g1.c) {
 }
 const codes = await leitung.c.rpc('gemeinde_zugaenge')
 pruefe((codes.data ?? []).some((x) => x.code === neuG.body.code), 'Leitung sieht den Code unter „Gemeinden“')
+if (g1.c) {
+  const stand = await leitung.c.rpc('gemeinde_geraete')
+  const zeile = (stand.data ?? []).find((x) => x.gemeinde_id === neuG.body.gemeinde_id)
+  pruefe(zeile?.geraete >= 1 && zeile?.aktiv_30_tage >= 1 && !!zeile?.zuletzt_aktiv, 'Leitung sieht, dass die Gemeinde angemeldet ist', stand.error?.message ?? JSON.stringify(zeile))
+  const gast = await g1.c.rpc('gemeinde_geraete')
+  pruefe((gast.data ?? []).length === 0, 'Gast sieht keine Geräte-Zahlen')
+}
 
 const nc = await gaeste(leitung.sitzung, { aktion: 'neuer_code', gemeinde_id: neuG.body.gemeinde_id })
 pruefe(nc.status === 200 && nc.body.code !== neuG.body.code, 'Leitung erzeugt einen neuen Code', JSON.stringify(nc.body))

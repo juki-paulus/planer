@@ -227,7 +227,50 @@ function GastEinladenSheet({
 // Unter „Mitglieder“ (nur Leitung): Code, wozu eingeladen, sperren, neuer Code
 // ---------------------------------------------------------------------------
 
-type Gemeinde = { id: string; name: string; gesperrt: boolean; code: string | null; email: string | null; eingeladen: { titel: string; datum: string }[] }
+/** Auf wie vielen Geräten ist die Gemeinde angemeldet? Nur Zahlen, keine Angaben zum einzelnen Handy. */
+type GeraeteStand = { geraete: number; aktiv: number; zuletzt: string | null }
+type Gemeinde = {
+  id: string
+  name: string
+  gesperrt: boolean
+  code: string | null
+  email: string | null
+  eingeladen: { titel: string; datum: string }[]
+  stand: GeraeteStand | null // null = gerade nicht abrufbar, dann steht einfach nichts da
+}
+
+const geraeteText = (n: number) => (n === 1 ? '1 Gerät' : `${n} Geräte`)
+
+/** „heute“, „gestern“, „vor 5 Tagen“, ab 30 Tagen das Datum („am 3. Nov. 2026“) */
+const zuletztText = (iso: string) => {
+  const t = new Date(iso)
+  const mitternacht = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const tage = Math.round((mitternacht(new Date()) - mitternacht(t)) / 864e5)
+  if (tage <= 0) return 'heute'
+  if (tage === 1) return 'gestern'
+  if (tage < 30) return `vor ${tage} Tagen`
+  return `am ${t.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}`
+}
+
+/** Aufgeklappte Gemeinde: Anmeldungen im Einzelnen, dazu was man tun kann */
+function GeraeteInfo({ stand, gesperrt }: { stand: GeraeteStand; gesperrt: boolean }) {
+  return (
+    <p className="meta" style={{ display: 'block', margin: '10px 0 0' }}>
+      {stand.geraete === 0 ? (
+        <>
+          <b>Niemand angemeldet.</b> {gesperrt ? '' : 'Vielleicht ist der Code noch nicht angekommen – schick ihn einfach nochmal.'}
+        </>
+      ) : (
+        <>
+          <b>Auf {stand.geraete === 1 ? '1 Gerät' : `${stand.geraete} Geräten`} angemeldet</b>
+          {stand.zuletzt && `, zuletzt aktiv ${zuletztText(stand.zuletzt)}`}. In den letzten 30 Tagen benutzt: {stand.aktiv}. Browser und
+          installierte App zählen einzeln.
+          {!gesperrt && ' Kommen dir das zu viele vor? „Neuer Code“ meldet alle ab.'}
+        </>
+      )}
+    </p>
+  )
+}
 
 export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => void }) {
   const [liste, setListe] = useState<Gemeinde[] | null>(null)
@@ -240,12 +283,19 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
   const [frisch, setFrisch] = useState<{ gemeinde: string; code: string } | null>(null)
 
   const laden = useCallback(async () => {
-    const [g, c, vg, k] = await Promise.all([
+    const [g, c, vg, k, ger] = await Promise.all([
       supabase.from('gemeinden').select('id, name, gesperrt').order('name'),
       supabase.rpc('gemeinde_zugaenge'),
       supabase.from('veranstaltung_gemeinden').select('gemeinde_id, veranstaltungen(titel, datum)'),
       supabase.from('gemeinde_kontakte').select('gemeinde_id, email'),
+      supabase.rpc('gemeinde_geraete'),
     ])
+    const staende = new Map(
+      ((ger.data ?? []) as { gemeinde_id: string; geraete: number; aktiv_30_tage: number; zuletzt_aktiv: string | null }[]).map((x) => [
+        x.gemeinde_id,
+        { geraete: x.geraete, aktiv: x.aktiv_30_tage, zuletzt: x.zuletzt_aktiv },
+      ]),
+    )
     const mails = new Map((k.data ?? []).map((x) => [x.gemeinde_id as string, x.email as string]))
     const codes = new Map(((c.data ?? []) as { gemeinde_id: string; code: string }[]).map((x) => [x.gemeinde_id, x.code]))
     const einl = new Map<string, { titel: string; datum: string }[]>()
@@ -261,6 +311,7 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
         code: codes.get(x.id) ?? null,
         email: mails.get(x.id) ?? null,
         eingeladen: (einl.get(x.id) ?? []).sort((a, b) => a.datum.localeCompare(b.datum)),
+        stand: staende.get(x.id) ?? null,
       })),
     )
   }, [])
@@ -332,6 +383,13 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
                     {x.gesperrt ? <span className="chip red">gesperrt</span> : x.code ? <span className="codezeile">{x.code}</span> : <span className="chip org">noch kein Code</span>}
                     {!x.email && !x.gesperrt && <span className="chip">keine Mail</span>}
                     <span>{kommend.length ? `${kommend.length}× eingeladen` : 'gerade nirgends eingeladen'}</span>
+                    {x.stand && (
+                      <span>
+                        {x.stand.geraete
+                          ? `${geraeteText(x.stand.geraete)}${x.stand.zuletzt ? ` · zuletzt ${zuletztText(x.stand.zuletzt)}` : ''}`
+                          : 'niemand angemeldet'}
+                      </span>
+                    )}
                   </span>
                 </span>
               </button>
@@ -342,6 +400,7 @@ export function GemeindenVerwaltung({ meldung }: { meldung: (text: string) => vo
                       Eingeladen zu: {kommend.map((e) => e.titel).join(', ')}
                     </p>
                   )}
+                  {x.stand && <GeraeteInfo stand={x.stand} gesperrt={x.gesperrt} />}
                   {x.code && !x.gesperrt && <CodeKasten gemeinde={x.name} code={x.code} meldung={meldung} />}
                   <KontaktMail
                     gemeinde={x}

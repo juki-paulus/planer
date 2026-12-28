@@ -15,6 +15,13 @@ export type Neuigkeit = {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: '2026-12-28a',
+    datum: '2026-12-28',
+    punkte: [
+      { text: 'Gemeinden: Unter Mitglieder siehst du jetzt bei jeder Gemeinde, auf wie vielen Geräten sie angemeldet ist und wann sie die App zuletzt benutzt hat.', fuer: 'leitung' },
+    ],
+  },
+  {
     id: '2026-12-17b',
     datum: '2026-12-17',
     punkte: [

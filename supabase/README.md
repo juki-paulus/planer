@@ -44,6 +44,7 @@ Geheime Werte dafür liegen nur in GitHub (Settings → Secrets and variables �
 | `migrations/…_loeschfrist_protokoll_kopie.sql` | Löschfrist: Ansprechpersonen, Mailverlauf und Leih-Protokolle 1 Jahr nach der Veranstaltung (pg_cron jede Nacht); `leih_protokolle.kopie_an` für eine Protokoll-Kopie |
 | `migrations/…_papierkorb.sql` | Papierkorb für Veranstaltungen und Dateien (`veranstaltung_in_papierkorb`, `datei_in_papierkorb`, `papierkorb`, `papierkorb_wiederherstellen`, `papierkorb_endgueltig_loeschen`); nach 30 Tagen endgültig. Entfernte Mitglieder nach 30 Tagen endgültig gelöscht; Kommentare bleiben („Ehemaliges Mitglied“) |
 | `migrations/…_datei_upload.sql` | Dateien hochladen: privater Speicher „dateien“ (25 MB pro Datei, nur erlaubte Dateiarten), hochladen darf, wer die Veranstaltung sieht (auch Gemeinden), öffnen, wer einen sichtbaren Eintrag sieht; `verwaiste_dateien()` für den Morgen-Lauf, `speicher_belegt()` für die Leitung; „Nochmal aufführen“ nimmt hochgeladene Dateien mit |
+| `migrations/…_gemeinde_geraete.sql` | `gemeinde_geraete()`: Anzahl der Anmeldungen je Gemeinde und letzte Nutzung (nur Leitung, nur Zahlen, keine Angaben zum Gerät) |
 | `templates/` | Deutsche Mail-Vorlagen (Code, Einladung) |
 
 ## Wer darf was? (Kurzfassung der Rechte-Regeln)
