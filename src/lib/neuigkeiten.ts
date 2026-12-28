@@ -22,6 +22,13 @@ export const NEUIGKEITEN: Neuigkeit[] = [
     ],
   },
   {
+    id: '2026-12-19a',
+    datum: '2026-12-19',
+    punkte: [
+      { text: 'Helfende gesucht: Jetzt stehen die Namen neben den Bildern, so siehst du sofort, wer schon dabei ist.' },
+    ],
+  },
+  {
     id: '2026-12-17b',
     datum: '2026-12-17',
     punkte: [

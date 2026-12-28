@@ -308,14 +308,21 @@ function HelfendeKarte({ v, d, ich, ausfuehren }: { v: Veranstaltung; d: Daten; 
           {fest.length} von {gesucht}
         </span>
       </div>
-      <div className="avs" style={{ marginTop: 8 }}>
+      {/* Bild + Name, damit man sieht, wer dabei ist (Wunsch Owner 19.12.2026) */}
+      <ul className="namen-liste">
         {fest.map((h) => (
-          <Avatar key={h.personId} id={h.personId} name={personName(d, h.personId)} />
+          <li key={h.personId}>
+            <Avatar id={h.personId} name={personName(d, h.personId)} />
+            <span>{h.personId === ich.id ? `${personName(d, h.personId)} (du)` : personName(d, h.personId)}</span>
+          </li>
         ))}
         {Array.from({ length: Math.max(gesucht - fest.length, 0) }, (_, i) => (
-          <Avatar key={`frei${i}`} frei />
+          <li key={`frei${i}`} className="frei">
+            <Avatar frei />
+            <span>Noch frei</span>
+          </li>
         ))}
-      </div>
+      </ul>
       {ersatz.length > 0 && (
         <p className="meta" style={{ display: 'block' }}>
           <b>Ersatz:</b> {ersatz.map((h, i) => `${i + 1}. ${h.personId === ich.id ? 'du' : personName(d, h.personId)}`).join(' · ')}
